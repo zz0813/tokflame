@@ -104,6 +104,37 @@ class ScannerAndDiagnosticsTests(unittest.TestCase):
         self.assertEqual(server.name, "mcp:github")
         self.assertTrue(server.path.startswith("tools/github.mcp-tools.json::"))
 
+    def _tf007(self, servers: dict[str, object]) -> list[object]:
+        report = analyze_workspace_files(
+            workspace_label="w",
+            files_map={".mcp.json": json.dumps({"mcpServers": servers})},
+            model=get_model_profile("claude-4-sonnet"),
+        )
+        return [d for d in report.diagnostics if d.rule_id == "TF007"]
+
+    def test_tf007_flags_shared_backend_and_launcher_but_not_http(self) -> None:
+        found = self._tf007(
+            {
+                "browser": {
+                    "command": "npx",
+                    "args": ["-y", "@playwright/mcp", "--cdp-endpoint", "http://127.0.0.1:9222"],
+                },
+                "fs": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."]},
+                "remote": {"type": "http", "url": "http://x/mcp"},
+            }
+        )
+        by_loc = {d.location: d for d in found}
+        self.assertEqual(sorted(by_loc), [".mcp.json::browser", ".mcp.json::fs"])
+        self.assertIn("shared", by_loc[".mcp.json::browser"].message)
+        self.assertIn("launcher", by_loc[".mcp.json::fs"].message)
+        self.assertTrue(all(d.severity == Severity.INFO for d in found))
+
+    def test_tf007_workspace_finding_for_five_stdio_servers(self) -> None:
+        found = self._tf007({f"s{i}": {"command": "srv"} for i in range(5)})
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].location, ".mcp.json")
+        self.assertIn("5", found[0].message)
+
 
 if __name__ == "__main__":
     unittest.main()

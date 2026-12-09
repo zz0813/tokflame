@@ -15,6 +15,7 @@ from tokflame.models import (
     Severity,
     TraceReport,
 )
+from tokflame.procs import McpUsageReport
 
 
 def render_scan_text(report: ScanReport, *, color: bool = True) -> str:
@@ -705,3 +706,39 @@ initHeader(); renderFlame(); renderDiagnostics(); renderTrace();
 </body>
 </html>
 """
+
+
+def render_mcp_usage_text(report: McpUsageReport, *, top: int = 20) -> str:
+    """Render per-server runtime cost of MCP processes spawned by agent sessions."""
+    mib = 1024 * 1024
+    lines = [
+        f"tokflame v{__version__} — MCP Runtime Cost ({report.host_sessions} running agent process(es))",
+        "=" * 78,
+    ]
+    if not report.servers:
+        lines.append("  No MCP server processes found under running agent sessions.")
+        return "\n".join(lines)
+
+    lines.append(f"  {'Server':<34} {'Inst':>5} {'Sess':>5} {'Procs':>6} {'Total MB':>10} {'Avg MB':>8}")
+    for s in report.servers[: max(1, top)]:
+        lines.append(
+            f"  {s.label[:34]:<34} {s.instances:>5} {s.sessions:>5} {s.processes:>6} "
+            f"{s.total_rss_bytes / mib:>10,.0f} {s.avg_rss_bytes / mib:>8,.0f}"
+        )
+    hidden = len(report.servers) - max(1, top)
+    if hidden > 0:
+        lines.append(f"  ... +{hidden} more server(s)")
+    lines.append("-" * 78)
+    lines.append(
+        f"  Total: {report.total_instances} instance(s), {report.total_processes} process(es), "
+        f"{report.total_rss_bytes / mib:,.0f} MB"
+    )
+    dup = [s.label for s in report.servers if s.instances >= 2]
+    if dup:
+        lines.append("")
+        lines.append(
+            "Hint: " + ", ".join(dup[:5]) + (" ..." if len(dup) > 5 else "")
+            + " start once per session. Run them once as a shared HTTP server, "
+            "or enable them only in the projects that need them."
+        )
+    return "\n".join(lines)

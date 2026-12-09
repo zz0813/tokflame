@@ -8,9 +8,11 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from tokflame.cli import main
 from tokflame.mcp_server import MCP_TOOLS, serve_stdio
+from tokflame.procs import ProcessInfo
 from tokflame.tokenizer import count_tokens
 
 
@@ -138,6 +140,42 @@ class CliAndMcpTests(unittest.TestCase):
         cl_out = io.BytesIO()
         serve_stdio(stdin=io.BytesIO(bad_cl), stdout=cl_out)
         self.assertIn(b'"id": 9', cl_out.getvalue())
+
+    @staticmethod
+    def _fake_process_table() -> list[ProcessInfo]:
+        mib = 1024 * 1024
+        rows = [ProcessInfo(1, 0, "explorer.exe", "explorer.exe", 10 * mib)]
+        for host, size in ((100, 100), (200, 50)):
+            rows += [
+                ProcessInfo(host, 1, "claude.exe", "claude.exe", 300 * mib),
+                ProcessInfo(host + 1, host, "cmd.exe", r"cmd.exe /d /c C:\s\stealth-mcp.cmd", mib),
+                ProcessInfo(host + 2, host + 1, "node.exe", "node.exe playwright-mcp", size * mib),
+                ProcessInfo(host + 3, host, "pwsh.exe", "pwsh.exe -NoProfile", 80 * mib),
+            ]
+        return rows
+
+    def test_mcp_ps_json_groups_servers(self) -> None:
+        out = io.StringIO()
+        with patch("tokflame.cli.list_processes", return_value=self._fake_process_table()), redirect_stdout(out):
+            rc = main(["mcp-ps", "--format", "json"])
+        self.assertEqual(rc, 0)
+        servers = json.loads(out.getvalue())["servers"]
+        self.assertEqual(servers[0]["label"], "stealth-mcp")
+        self.assertEqual(servers[0]["instances"], 2)
+
+    def test_mcp_ps_reports_unreadable_process_list(self) -> None:
+        err = io.StringIO()
+        with patch("tokflame.cli.list_processes", side_effect=RuntimeError("boom")), redirect_stderr(err):
+            rc = main(["mcp-ps"])
+        self.assertEqual(rc, 2)
+        self.assertIn("boom", err.getvalue())
+
+    def test_mcp_ps_text_when_no_mcp_processes(self) -> None:
+        out = io.StringIO()
+        with patch("tokflame.cli.list_processes", return_value=[]), redirect_stdout(out):
+            rc = main(["mcp-ps"])
+        self.assertEqual(rc, 0)
+        self.assertIn("No MCP server processes", out.getvalue())
 
 
 if __name__ == "__main__":

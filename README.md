@@ -96,6 +96,17 @@ Drop 6 lines into `.github/workflows/context-budget.yml`—runs in `<1s` with **
 }
 ```
 
+### 5. Measure What Your MCP Servers Cost at Runtime (`tokflame mcp-ps`)
+
+Every agent session (Claude Code, Codex, Gemini CLI, OpenCode, ...) spawns its own copy of each stdio MCP server. `tokflame mcp-ps` reads the local process table and groups MCP processes per server across sessions:
+
+```bash
+uvx tokflame mcp-ps            # table: instances, sessions, processes, total / avg memory
+uvx tokflame mcp-ps --format json
+```
+
+Servers running in two or more sessions are listed as candidates to run once as a shared HTTP server, or to enable only in the projects that need them. `mcp-ps` only reads the local process list; it changes nothing and is not part of the CI gate.
+
 ---
 
 ## Sample Output (`uvx tokflame --demo`)
@@ -142,7 +153,7 @@ Diagnostics (24 findings)
 
 ---
 
-## Built-In Diagnostic Rules (`TF001`–`TF006`)
+## Built-In Diagnostic Rules (`TF001`–`TF007`)
 
 | Rule | Default Severity | What It Catches |
 | :--- | :---: | :--- |
@@ -152,6 +163,7 @@ Diagnostics (24 findings)
 | **`TF004`** | `INFO` | **Unbounded Tool Output Contract:** Search/list/log MCP tools missing `limit`, `maxResults`, `maxChars`, or `cursor` bounds. |
 | **`TF005`** | `WARNING` | **Skill Frontmatter Bloat:** `SKILL.md` YAML `description` exceeds `180` tokens (defeating progressive disclosure). |
 | **`TF006`** | `ERROR` | **Tool-Poisoning & Hidden Unicode:** Zero-width / bidi control characters (`U+200B..U+2069`) or covert prompt-injection / secret-read directives in schemas. |
+| **`TF007`** | `INFO` | **Per-Session MCP Process Duplication:** stdio MCP servers that point at a shared backend (`--cdp-endpoint`, `localhost` URLs, DB URLs) or start via `npx`/`uvx`/`bunx`/`pnpm dlx`, and configs with `>=5` stdio servers; every agent session spawns its own copy. |
 
 ---
 
@@ -180,6 +192,7 @@ Zero dependencies means `uvx tokflame` launches in ~150ms in air-gapped CI conta
 ## Roadmap
 
 - [x] **v0.1:** Workspace cold-start profiler, `TF001`–`TF006` diagnostics, LCP prefix-cache simulator, zero-CDN HTML & SVG flamegraphs, SARIF 2.1.0, GitHub Action, stdio MCP server.
+- [x] **v0.2 (in progress):** `TF007` per-session MCP duplication rule and `tokflame mcp-ps` runtime MCP memory report.
 - [ ] **v0.2:** Native auto-discovery of local session stores (`~/.claude/projects/`, `~/.codex/sessions/`, Cursor SQLite state) via `tokflame trace --latest`.
 - [ ] **v0.3:** `tokflame fix --dry-run` automated deduplication (`AGENTS.md` canonicalization + lazy MCP router wrapper generator).
 - [ ] **v0.4:** VS Code / Cursor status-bar extension showing live workspace cold-start token badge.

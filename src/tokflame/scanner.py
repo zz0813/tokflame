@@ -184,6 +184,7 @@ def analyze_workspace_files(
             )
             mcp_surface.children.append(srv_node)
             targets.extend(srv_targets)
+            targets.append(_server_config_target(cfg_path, srv_name, srv_def))
 
     # Include standalone tool-list snapshots even when `.mcp.json` isn't committed
     for srv_name, tools_list in sorted(skill_snapshots.items()):
@@ -479,6 +480,30 @@ def _dissect_mcp_server(
         children=tool_nodes,
     )
     return server_node, targets
+
+
+def _server_config_target(cfg_path: str, srv_name: str, srv_def: dict[str, Any]) -> RuleTargetText:
+    """Launch definition of one configured MCP server, for runtime-duplication checks (TF007)."""
+    is_remote = "url" in srv_def or str(srv_def.get("type", "")).lower() in {
+        "http",
+        "sse",
+        "streamable-http",
+    }
+    raw_args = srv_def.get("args")
+    args = [str(a) for a in raw_args] if isinstance(raw_args, list) else []
+    transport = "http" if is_remote else ("stdio" if "command" in srv_def else "unknown")
+    return RuleTargetText(
+        location=f"{cfg_path}::{srv_name}",
+        category="mcp_server_config",
+        text=json.dumps(srv_def, ensure_ascii=False),
+        tokens=0,
+        meta={
+            "server_name": srv_name,
+            "command": str(srv_def.get("command", "")),
+            "args": args,
+            "transport": transport,
+        },
+    )
 
 
 def _try_parse_json(raw: str) -> Any:

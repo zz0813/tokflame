@@ -130,3 +130,15 @@ args = ["tokflame", "mcp"]
 - `tokflame_analyze_trace(trace_path="demo", model="gpt-5-codex")`
 - `tokflame_diff_snapshots(base_json="base.json", head_json="head.json")`
 - `tokflame_export_flamegraph(path=".", output_path="flamegraph.html")`
+
+## 6. Measuring MCP Runtime Cost (`tokflame mcp-ps`)
+
+Each agent session spawns its own copy of every stdio MCP server, so many open sessions can hold gigabytes of memory. `tokflame mcp-ps` groups the running MCP processes per server:
+
+```bash
+tokflame mcp-ps                 # text table sorted by total memory
+tokflame mcp-ps --top 50        # show more servers
+tokflame mcp-ps --format json   # machine-readable
+```
+
+Columns: `Inst` (running copies), `Sess` (agent sessions holding a copy), `Procs` (processes incl. launcher trees), `Total MB` / `Avg MB` (resident memory). Servers with two or more copies are listed in a hint: run them once as a shared HTTP/SSE server and point agents at its URL, or enable them only in the projects that need them. The static counterpart is rule `TF007`, which `tokflame scan` / `check` report for `.mcp.json` entries.

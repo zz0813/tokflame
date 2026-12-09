@@ -16,9 +16,11 @@ from tokflame.diffing import diff_snapshot_files
 from tokflame.fixtures import build_demo_trace_lines, build_demo_workspace_files
 from tokflame.mcp_server import serve_stdio
 from tokflame.models import ScanReport, Severity, TraceReport
+from tokflame.procs import group_mcp_processes, list_processes
 from tokflame.render import (
     render_diff_markdown,
     render_diff_text,
+    render_mcp_usage_text,
     render_flamegraph_svg,
     render_interactive_html,
     render_scan_markdown,
@@ -29,7 +31,7 @@ from tokflame.render import (
 from tokflame.scanner import analyze_workspace_files, scan_workspace
 from tokflame.tokenizer import DEFAULT_MODEL, MODEL_PROFILES, get_model_profile
 
-_SUBCOMMANDS = frozenset({"demo", "scan", "trace", "check", "diff", "mcp"})
+_SUBCOMMANDS = frozenset({"demo", "scan", "trace", "check", "diff", "mcp", "mcp-ps"})
 
 
 def _configure_utf8_stdio() -> None:
@@ -173,6 +175,14 @@ def _build_parser() -> argparse.ArgumentParser:
     # tokflame mcp
     sub.add_parser("mcp", help="Start stdio JSON-RPC 2.0 MCP server for coding agents.")
 
+    # tokflame mcp-ps (local runtime cost of MCP servers across agent sessions)
+    p_ps = sub.add_parser(
+        "mcp-ps",
+        help="Measure running MCP server processes per agent session (memory, instances).",
+    )
+    p_ps.add_argument("--format", default="text", choices=["text", "json"])
+    p_ps.add_argument("--top", type=int, default=20, help="Rows to show in text output (default: 20).")
+
     return parser
 
 
@@ -209,6 +219,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "diff":
         return _cmd_diff(args)
+
+    if args.command == "mcp-ps":
+        return _cmd_mcp_ps(args)
 
     # Top-level `tokflame --demo`
     if getattr(args, "demo", False):
@@ -439,6 +452,20 @@ def _cmd_check(args: argparse.Namespace) -> int:
             fh.write(render_scan_markdown(report) + "\n")
 
     return 1 if failures else 0
+
+
+def _cmd_mcp_ps(args: argparse.Namespace) -> int:
+    try:
+        procs = list_processes()
+    except RuntimeError as exc:
+        print(f"error: cannot read the process list: {exc}", file=sys.stderr)
+        return 2
+    report = group_mcp_processes(procs, platform=sys.platform)
+    if args.format == "json":
+        print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))
+    else:
+        print(render_mcp_usage_text(report, top=args.top))
+    return 0
 
 
 def _cmd_diff(args: argparse.Namespace) -> int:

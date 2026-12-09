@@ -7,14 +7,16 @@ flowchart LR
     subgraph Inputs["Local Inputs (Zero Credentials)"]
         WS["Workspace Files<br/>AGENTS.md / CLAUDE.md<br/>SKILL.md / .mcp.json"]
         TR["Session Transcripts<br/>Codex / Claude Code /<br/>Messages JSONL"]
+        PT["Local Process Table<br/>ps / Win32_Process"]
     end
 
     subgraph Core["tokflame Core Engine (Stdlib-Only)"]
         SC["scanner.py<br/>Surface & Schema Dissector"]
         TK["tokenizer.py<br/>BPE-Calibrated / tiktoken"]
-        DG["diagnostics.py<br/>Rules TF001..TF006 + Grade"]
+        DG["diagnostics.py<br/>Rules TF001..TF007 + Grade"]
         CS["cache_sim.py<br/>LCP Prefix KV-Cache Simulator"]
         DF["diffing.py<br/>Base vs Head Snapshot Delta"]
+        PS["procs.py<br/>MCP Process Grouping"]
     end
 
     subgraph Outputs["Outputs & Integrations"]
@@ -34,6 +36,7 @@ flowchart LR
     CS --> CLI
     CS --> VIS
     SC --> MCP
+    PT --> PS --> CLI
     CS --> MCP
 ```
 
@@ -80,7 +83,12 @@ LLM inference providers cache KV tensors strictly across **byte-identical token 
 | `TF004` | `INFO` | Collection/search/log MCP tools missing `limit` / `maxResults` / `maxChars` / `cursor` schema bounds. |
 | `TF005` | `WARNING` | `SKILL.md` eager YAML frontmatter exceeding `180` tokens. |
 | `TF006` | `ERROR` | Zero-width / bidirectional override Unicode (`U+200B..U+200F`, `U+202A..U+202E`, `U+2066..U+2069`) or tool-poisoning prompt-injection / secret-exfiltration directives in schemas & skills. |
+| `TF007` | `INFO` | stdio MCP server whose args point at a shared backend (`--cdp-endpoint`, `http://localhost`, `http://127.0.0.1`, `postgres://`, `mysql://`, `mongodb://`, `redis://`) or that starts via `npx` / `uvx` / `bunx` / `pnpm dlx`; plus one finding per config file with `>= 5` stdio servers. Every agent session spawns its own copy. |
 
 ## 5. Ultra-Compact Stdio MCP Server (`src/tokflame/mcp_server.py`)
 
 `tokflame mcp` implements JSON-RPC 2.0 over stdio supporting both newline-delimited messages (MCP `2024-11-05`+ stdio transport) and `Content-Length` framing. Its entire 4-tool schema footprint is kept under **500 tokens**, ensuring `tokflame` never contributes to the schema bloat it diagnoses.
+
+## 6. MCP Runtime Cost (`src/tokflame/procs.py`, `tokflame mcp-ps`)
+
+`list_processes()` reads the local process table with no dependencies: `ps -axo pid=,ppid=,rss=,comm=,args=` on POSIX, PowerShell `Get-CimInstance Win32_Process` on Windows. Agent hosts are matched by process name (`claude`, `codex`, `gemini`, `opencode`, `opencode-cli`, `cursor`, `copilot`, `windsurf`, `agy`, or a `node` process running one of them). Every direct non-host, non-shell child of a host is one MCP server instance; its whole descendant tree is summed. Instances are grouped by a label derived from the command line (`npx <pkg>`, `x.cmd`, `python -m mod`, executable stem) into instances, sessions, processes and memory. Interactive shells used for tool calls (`bash`, `pwsh`, ...) and the Windows console host (`conhost`) are excluded; `cmd /c` shims are unwrapped, including caret escapes.
