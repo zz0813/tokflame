@@ -1,0 +1,86 @@
+# tokflame Architecture
+
+`tokflame` is structured as a deterministic, zero-dependency static & trace analysis pipeline written in strictly typed Python 3.11+.
+
+```mermaid
+flowchart LR
+    subgraph Inputs["Local Inputs (Zero Credentials)"]
+        WS["Workspace Files<br/>AGENTS.md / CLAUDE.md<br/>SKILL.md / .mcp.json"]
+        TR["Session Transcripts<br/>Codex / Claude Code /<br/>Messages JSONL"]
+    end
+
+    subgraph Core["tokflame Core Engine (Stdlib-Only)"]
+        SC["scanner.py<br/>Surface & Schema Dissector"]
+        TK["tokenizer.py<br/>BPE-Calibrated / tiktoken"]
+        DG["diagnostics.py<br/>Rules TF001..TF006 + Grade"]
+        CS["cache_sim.py<br/>LCP Prefix KV-Cache Simulator"]
+        DF["diffing.py<br/>Base vs Head Snapshot Delta"]
+    end
+
+    subgraph Outputs["Outputs & Integrations"]
+        CLI["Terminal Scorecard<br/>& Exit-Code CI Gate"]
+        VIS["Standalone HTML App<br/>& Vector SVG Flamegraph"]
+        SAR["SARIF 2.1.0 &<br/>GitHub Step Summary"]
+        MCP["mcp_server.py<br/>Stdio JSON-RPC 2.0 Server"]
+    end
+
+    WS --> SC --> TK
+    SC --> DG
+    TR --> CS --> TK
+    DG --> CLI
+    DG --> VIS
+    DG --> SAR
+    DG --> DF
+    CS --> CLI
+    CS --> VIS
+    SC --> MCP
+    CS --> MCP
+```
+
+---
+
+## 1. Dual-Mode Tokenizer (`src/tokflame/tokenizer.py`)
+
+- **Zero-Dependency Default (`bpe-calibrated`):** Splits text along BPE-aligned lexical boundaries (camelCase transitions, snake_case identifiers, JSON punctuation runs, numeric groups, CJK ideographs at ~1.35 tok/char, and base64/high-entropy streams at ~1 tok/2.65 chars). This allows `uvx tokflame` to execute offline in `<150ms` with zero native C-extension downloads.
+- **Optional Exact Backend (`tiktoken:o200k_base`):** When `pip install "tokflame[exact]"` is installed, `tokenizer.py` automatically detects `tiktoken` and uses `o200k_base` with per-provider calibration multipliers.
+
+## 2. Eager vs. Lazy Progressive-Disclosure Accounting (`src/tokflame/scanner.py`)
+
+Most naive token counters simply sum every `.md` file in a repository, producing misleading numbers. `tokflame` models how modern 2026 coding-agent harnesses actually assemble turn-1 prompts:
+
+- **Always-Eager Surfaces (`self_tokens`):**
+  - Root instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.github/copilot-instructions.md`, `.codex/instructions.md`), dissected down to `# / ## / ###` Markdown heading sections.
+  - `SKILL.md` **YAML frontmatter** (`name` and `description`), which agents inject into every turn's skill router block.
+  - Standard **eager MCP servers**, dissected hierarchically: `Server → Tool → Envelope/Description → JSON Schema Property`.
+- **Deferred / On-Demand Surfaces (`lazy_tokens`):**
+  - `SKILL.md` **Markdown bodies** below the closing `---` frontmatter fence.
+  - MCP servers marked `"lazy": true` or `"defer_loading": true` in config.
+
+## 3. Longest-Common-Prefix (LCP) KV-Cache Simulator (`src/tokflame/cache_sim.py`)
+
+LLM inference providers cache KV tensors strictly across **byte-identical token prefixes** (typically paged in 128-token blocks). If token `#1,200` mutates on Turn 6, **every cached token after `#1,200` (`#1,201 .. #48,000`) is invalidated**, causing both a 4x–10x input-token cost spike and a dramatic Time-To-First-Token (TTFT) latency cliff.
+
+`cache_sim.py` normalizes heterogeneous transcripts into an ordered list of `PromptBlock` records per turn (`system`, `tools`, `user`, `assistant`, `tool_result`, `image`), hashes each block with SHA-256, and walks turn `T_{k-1}` vs `T_k` from index `0`:
+
+1. Identical block digests accumulate `cached_prefix_tokens`.
+2. On the first diverging block inside the prior prefix, `_shared_prefix_tokens` computes 128-token-aligned intra-block prefix overlap and emits a `CacheBustEvent` classifying:
+   - `MCP_TOOL_ORDER_DRIFT` (identical tool set serialized in non-deterministic order)
+   - `TOOL_SCHEMA_MUTATION` (mid-session MCP tool toggling or schema mutation)
+   - `DYNAMIC_SYSTEM_PREFIX` (live clocks, `git rev-parse`, or cwd shifts in system prompts)
+   - `HISTORY_PREFIX_REWRITE` / `HISTORY_COMPACTION_RESET`
+3. In addition, single-turn additions `>= 22,000` tokens emit `RAW_IMAGE_OR_BINARY_CLIFF` or `UNTRUNCATED_TOOL_OUTPUT_SPILL`.
+
+## 4. Diagnostic & Security Rules (`src/tokflame/diagnostics.py`)
+
+| Rule | Severity | Detection Mechanism |
+| :--- | :--- | :--- |
+| `TF001` | `WARNING` / `ERROR` | Eager MCP server schema footprint `>= 2,500` / `>= 5,000` tokens. |
+| `TF002` | `WARNING` | 4-gram word-shingle Jaccard similarity `>= 0.40` across multiple root instruction files (`AGENTS.md` vs `CLAUDE.md`, etc.). |
+| `TF003` | `WARNING` | Regex match for ISO-8601 timestamps, `{{NOW}}`/`{{TIMESTAMP}}` macros, or `$(date ...)` substitutions inside static prefixes. |
+| `TF004` | `INFO` | Collection/search/log MCP tools missing `limit` / `maxResults` / `maxChars` / `cursor` schema bounds. |
+| `TF005` | `WARNING` | `SKILL.md` eager YAML frontmatter exceeding `180` tokens. |
+| `TF006` | `ERROR` | Zero-width / bidirectional override Unicode (`U+200B..U+200F`, `U+202A..U+202E`, `U+2066..U+2069`) or tool-poisoning prompt-injection / secret-exfiltration directives in schemas & skills. |
+
+## 5. Ultra-Compact Stdio MCP Server (`src/tokflame/mcp_server.py`)
+
+`tokflame mcp` implements JSON-RPC 2.0 over stdio supporting both newline-delimited messages (MCP `2024-11-05`+ stdio transport) and `Content-Length` framing. Its entire 4-tool schema footprint is kept under **500 tokens**, ensuring `tokflame` never contributes to the schema bloat it diagnoses.

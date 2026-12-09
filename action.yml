@@ -1,0 +1,75 @@
+name: "tokflame Context & MCP Security Gate"
+description: "Audit AI coding-agent context bloat (AGENTS.md, SKILL.md, MCP schemas), prompt-cache busters, and tool-poisoning risks in CI."
+author: "tokflame contributors"
+branding:
+  icon: "activity"
+  color: "orange"
+
+inputs:
+  path:
+    description: "Workspace path to scan"
+    required: false
+    default: "."
+  max-cold-tokens:
+    description: "Maximum allowed eager cold-start tokens"
+    required: false
+    default: "15000"
+  min-score:
+    description: "Minimum required health score (0-100)"
+    required: false
+    default: "80"
+  fail-on:
+    description: "Fail threshold severity: error, warning, or none"
+    required: false
+    default: "error"
+  model:
+    description: "Model context & pricing profile (claude-4-sonnet, gpt-5-codex, gemini-2.5-pro)"
+    required: false
+    default: "claude-4-sonnet"
+  sarif-output:
+    description: "Optional path to export SARIF 2.1.0 security/quality findings"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install tokflame
+      shell: bash
+      run: python -m pip install --upgrade "${{ github.action_path }}"
+
+    - name: Export SARIF report (optional)
+      if: ${{ inputs.sarif-output != '' }}
+      shell: bash
+      # Inputs go through env, never inline `${{ }}` in scripts, so untrusted values can't inject shell code
+      env:
+        TF_PATH: ${{ inputs.path }}
+        TF_MODEL: ${{ inputs.model }}
+        TF_SARIF_OUTPUT: ${{ inputs.sarif-output }}
+      run: |
+        tokflame scan "$TF_PATH" \
+          --model "$TF_MODEL" \
+          --format sarif \
+          --out "$TF_SARIF_OUTPUT"
+
+    - name: Run tokflame CI gate
+      shell: bash
+      env:
+        TF_PATH: ${{ inputs.path }}
+        TF_MODEL: ${{ inputs.model }}
+        TF_MAX_COLD_TOKENS: ${{ inputs.max-cold-tokens }}
+        TF_MIN_SCORE: ${{ inputs.min-score }}
+        TF_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        tokflame check "$TF_PATH" \
+          --model "$TF_MODEL" \
+          --max-cold-tokens "$TF_MAX_COLD_TOKENS" \
+          --min-score "$TF_MIN_SCORE" \
+          --fail-on "$TF_FAIL_ON" \
+          --github-summary \
+          --no-color

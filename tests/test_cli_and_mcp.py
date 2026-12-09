@@ -1,0 +1,144 @@
+"""Integration tests for tokflame CLI subcommands and JSON-RPC 2.0 stdio MCP server."""
+
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+from tokflame.cli import main
+from tokflame.mcp_server import MCP_TOOLS, serve_stdio
+from tokflame.tokenizer import count_tokens
+
+
+class CliAndMcpTests(unittest.TestCase):
+    def test_cli_demo_exports_html_and_svg(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            html_out = Path(tmp) / "flame.html"
+            svg_out = Path(tmp) / "flame.svg"
+            buf = io.StringIO()
+            err = io.StringIO()
+            with redirect_stdout(buf), redirect_stderr(err):
+                rc = main(["--demo", "--html", str(html_out), "--svg", str(svg_out), "--no-color"])
+            self.assertEqual(rc, 0)
+            self.assertTrue(html_out.exists())
+            self.assertTrue(svg_out.exists())
+            self.assertIn("Workspace Cold-Start Context Profile", buf.getvalue())
+            self.assertIn("Prompt-Cache Autopsy", buf.getvalue())
+
+    def test_cli_check_fails_on_bloated_demo_and_passes_on_clean_demo(self) -> None:
+        out_fail = io.StringIO()
+        with redirect_stdout(out_fail):
+            rc_fail = main(["check", "--demo", "--no-color"])
+        self.assertEqual(rc_fail, 1)
+        self.assertIn("CI GATE: FAILED", out_fail.getvalue())
+
+        out_pass = io.StringIO()
+        with redirect_stdout(out_pass):
+            rc_pass = main(["check", "--clean-demo", "--no-color"])
+        self.assertEqual(rc_pass, 0)
+        self.assertIn("CI GATE: PASSED", out_pass.getvalue())
+
+    def test_cli_diff_enforces_max_delta_tokens(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base_json = Path(tmp) / "base.json"
+            head_json = Path(tmp) / "head.json"
+            with redirect_stdout(io.StringIO()):
+                main([" check", "--clean-demo"]) if False else None
+                main(["scan", "--demo", "--format", "json", "--out", str(head_json)])
+            base_payload = json.loads(head_json.read_text(encoding="utf-8"))
+            base_payload["summary"]["cold_start_tokens"] = 500
+            base_payload["tree"]["children"] = []
+            base_json.write_text(json.dumps(base_payload), encoding="utf-8")
+
+            out = io.StringIO()
+            err = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                rc = main(["diff", str(base_json), str(head_json), "--max-delta-tokens", "1000"])
+            self.assertEqual(rc, 1)
+
+    def test_mcp_own_schema_budget_is_ultra_compact(self) -> None:
+        serialized = json.dumps(MCP_TOOLS)
+        self.assertLess(count_tokens(serialized, prefer_heuristic=True), 550)
+
+    def test_mcp_stdio_newline_and_content_length_framing(self) -> None:
+        # 1. Newline-delimited MCP stdio framing
+        reqs = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "tokflame_scan_workspace", "arguments": {"path": "demo"}},
+            },
+        ]
+        raw_in = ("\n".join(json.dumps(r) for r in reqs) + "\n").encode("utf-8")
+        out_buf = io.BytesIO()
+        rc = serve_stdio(stdin=io.BytesIO(raw_in), stdout=out_buf)
+        self.assertEqual(rc, 0)
+        lines = [json.loads(line) for line in out_buf.getvalue().decode("utf-8").splitlines() if line.strip()]
+        self.assertEqual(len(lines), 3)  # notification produced no response
+        self.assertEqual(lines[0]["result"]["serverInfo"]["name"], "tokflame")
+        self.assertEqual(len(lines[1]["result"]["tools"]), 4)
+        tool_payload = json.loads(lines[2]["result"]["content"][0]["text"])
+        self.assertGreater(tool_payload["summary"]["cold_start_tokens"], 5_000)
+
+        # 2. Content-Length framing
+        ping_bytes = json.dumps({"jsonrpc": "2.0", "id": 99, "method": "ping"}).encode("utf-8")
+        cl_in = f"Content-Length: {len(ping_bytes)}\r\n\r\n".encode("ascii") + ping_bytes
+        cl_out = io.BytesIO()
+        serve_stdio(stdin=io.BytesIO(cl_in), stdout=cl_out)
+        raw_resp = cl_out.getvalue().decode("utf-8")
+        self.assertTrue(raw_resp.startswith("Content-Length:"))
+        body_json = json.loads(raw_resp.split("\r\n\r\n", 1)[1])
+        self.assertEqual(body_json["id"], 99)
+
+    def test_global_flags_survive_subcommand_and_bare_path_after_flags(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["--model", "gemini-2.5-pro", "scan", "--demo", "--format", "json"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out.getvalue())["model"]["name"], "gemini-2.5-pro")
+
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["--no-color", tmp]), 0)
+
+    def test_cli_trace_reports_malformed_jsonl_without_traceback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "bad.jsonl"
+            bad.write_text('{"type":"user","content":"hi"}\nnot json\n', encoding="utf-8")
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = main(["trace", str(bad)])
+        self.assertEqual(rc, 2)
+        self.assertIn("line 2", err.getvalue())
+
+    def test_mcp_server_survives_malformed_messages(self) -> None:
+        ping = json.dumps({"jsonrpc": "2.0", "id": 9, "method": "ping"}).encode()
+        raw_in = b"\n".join(
+            [
+                b"\xff\xfe",  # invalid UTF-8
+                json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": [1]}).encode(),
+                json.dumps([{"jsonrpc": "2.0", "id": 2, "method": "ping"}]).encode(),  # batch
+                ping,
+            ]
+        ) + b"\n"
+        out_buf = io.BytesIO()
+        self.assertEqual(serve_stdio(stdin=io.BytesIO(raw_in), stdout=out_buf), 0)
+        resps = [json.loads(x) for x in out_buf.getvalue().decode("utf-8").splitlines()]
+        self.assertEqual([r.get("error", {}).get("code") for r in resps], [-32700, -32602, -32600, None])
+        self.assertEqual(resps[-1]["id"], 9)
+
+        bad_cl = b"Content-Length: abc\r\n\r\n" + b"Content-Length: " + str(len(ping)).encode() + b"\r\n\r\n" + ping
+        cl_out = io.BytesIO()
+        serve_stdio(stdin=io.BytesIO(bad_cl), stdout=cl_out)
+        self.assertIn(b'"id": 9', cl_out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

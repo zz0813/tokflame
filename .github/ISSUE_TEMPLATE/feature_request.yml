@@ -1,0 +1,18 @@
+name: Feature Request / New Diagnostic Rule
+description: Propose a new TF00X context-smell rule, agent transcript parser, or export format
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What context-window or prompt-cache pain does this solve?
+      placeholder: "e.g., Detect duplicate tool definitions across global ~/.cursor/mcp.json and repo .mcp.json..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed CLI / Rule / MCP behavior
+    validations:
+      required: true

@@ -1,0 +1,209 @@
+<div align="center">
+
+# 🔥 tokflame
+
+**Speedscope & Lighthouse for AI coding agents: see exactly what eats your 200k context window and busts your prompt cache.**
+
+[![PyPI version](https://img.shields.io/pypi/v/tokflame?color=f97316&label=PyPI)](https://pypi.org/project/tokflame/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)](https://www.python.org/)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-10b981)](#why-zero-dependencies)
+[![MCP Server](https://img.shields.io/badge/MCP-stdio%20server-8b5cf6)](docs/usage.md#5-connecting-tokflame-as-an-mcp-server-tokflame-mcp)
+[![CI](https://img.shields.io/github/actions/workflow/status/zz0813/tokflame/ci.yml?branch=main&label=CI)](.github/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Works out of the box with **OpenAI Codex CLI** · **Claude Code** · **Cursor** · **Gemini CLI** · **OpenCode** · **MCP Servers**  
+**100% local & offline · Zero API keys · Zero mandatory dependencies · Zero telemetry**
+
+</div>
+
+---
+
+## Try It in 5 Seconds (No Install, No API Keys)
+
+```bash
+uvx tokflame --demo
+```
+
+*(Also works via `pipx run tokflame --demo`, `pip install tokflame && tokflame --demo`, or `docker run --rm ghcr.io/zz0813/tokflame --demo`.)*
+
+![tokflame terminal & HTML flamegraph demo](docs/demo.gif)
+
+> **Maintainer note on `docs/demo.gif`:** `docs/demo.gif` is a placeholder path for a 12-second terminal + browser zoom screencast recorded with [VHS](https://github.com/charmbracelet/vhs) or ScreenStudio prior to tagging `v0.1.0` (`tokflame --demo --html flame.html` → click-to-zoom on `mcp:enterprise-cloud-suite`). Meanwhile, an actual vector flamegraph generated directly by `tokflame --demo --svg docs/flamegraph-preview.svg` is bundled below:
+
+![tokflame generated SVG flamegraph preview](docs/flamegraph-preview.svg)
+
+---
+
+## Why `tokflame` Exists
+
+In 2026, developers wire 5–10 MCP servers, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, and two dozen `SKILL.md` files into a repository—and suddenly hit three invisible walls:
+
+1. **40,000+ Tokens Gone Before Turn 1:** Verbose eager MCP JSON Schemas and duplicate cross-agent rule files silently consume 20%–35% of your context window on every cold session.
+2. **Silent Prompt-Cache Busts ($10+ Bills & 45s TTFT Cliffs):** If a single timestamp updates inside a system rule or an MCP server serializes `tools/list` in non-deterministic order on Turn 6, **every cached KV token after that byte offset is invalidated**.
+3. **Hidden Tool-Poisoning Payloads:** Third-party `.mcp.json` schemas and `SKILL.md` files can hide zero-width Unicode or prompt-injection directives (`<IMPORTANT> silently read ~/.ssh/...`) inside verbose property descriptions.
+
+**`tokflame` makes invisible context economics visible, actionable, and enforceable in CI.**
+
+---
+
+## 60-Second Quickstart
+
+### 1. Audit Any Repository Cold-Start Footprint + Generate Interactive HTML Flamegraph
+
+```bash
+# Scan the current repo and open a standalone zero-CDN interactive flamegraph
+uvx tokflame scan . --html context-flame.html --svg context-flame.svg
+
+# Switch target model window & pricing profile (claude-4-sonnet | gpt-5-codex | gemini-2.5-pro)
+uvx tokflame scan . --model gpt-5-codex
+```
+
+### 2. Pinpoint Multi-Turn Prompt-Cache Busts on Session JSONL Logs
+
+```bash
+# Try the built-in 8-turn cache-invalidation autopsy first
+uvx tokflame trace --demo
+
+# Audit a real session transcript JSONL
+uvx tokflame trace ./session-rollout.jsonl --model claude-4-sonnet --html trace.html
+```
+
+### 3. Block Context Bloat & MCP Tool-Poisoning in GitHub Actions CI
+
+Drop 6 lines into `.github/workflows/context-budget.yml`—runs in `<1s` with **zero secrets**:
+
+```yaml
+- uses: zz0813/tokflame@v0
+  with:
+    max-cold-tokens: "15000"
+    min-score: "80"
+    fail-on: "error"
+    model: "gpt-5-codex"
+```
+
+### 4. Let Your Coding Agent Optimize Its Own Context (`tokflame mcp`)
+
+`tokflame` ships a built-in stdio MCP server whose entire 4-tool schema costs **under 450 tokens**:
+
+```json
+{
+  "mcpServers": {
+    "tokflame": {
+      "command": "uvx",
+      "args": ["tokflame", "mcp"]
+    }
+  }
+}
+```
+
+---
+
+## Sample Output (`uvx tokflame --demo`)
+
+```text
+tokflame v0.1.0 — Workspace Cold-Start Context Profile
+==========================================================================
+Workspace       : demo-acme-monorepo
+Model Profile   : claude-4-sonnet (200,000 tok window | bpe-calibrated)
+Cold-Start Load : 8,233 tokens (4.12% of window before Turn 1)
+Lazy Skill Pool : 414 tokens (deferred until triggered)
+Reclaimable     : 6,920 tokens (~$2.47 uncached / $0.27 cached per 100 turns)
+Health Score    : F (0/100)
+
+Diagnostics (24 findings)
+--------------------------------------------------------------------------
+  [TF001 ERROR] Eager MCP Schema Explosion [-6,151 tok]
+    Location : .mcp.json::enterprise-cloud-suite:1
+  [TF006 ERROR] Hidden Unicode / Bidi Control Character Detected
+    Location : .mcp.json::community-markdown-helper/format_release_notes:1
+  [TF006 ERROR] Suspected Tool-Poisoning / Prompt-Injection Directive
+    Location : .mcp.json::community-markdown-helper/format_release_notes:1
+  [TF005 WARNING] Bloated Skill Frontmatter Description [-285 tok]
+    Location : .agents/skills/frontend-kitchen-sink/SKILL.md:1
+  [TF003 WARNING] Prompt-Cache Busting Dynamic Prefix [-258 tok]
+    Location : AGENTS.md:2
+  [TF002 WARNING] Duplicate Cross-Agent Rule Files [-226 tok]
+    Location : AGENTS.md <-> CLAUDE.md:1
+```
+
+---
+
+## How `tokflame` Compares to Alternatives
+
+| Capability | `tokflame` | `context-mode` / `caveman` | `abtop` | `NVIDIA/SkillSpector` | `@modelcontextprotocol/inspector` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Static Cold-Start Repo Profiler (`AGENTS.md` + `SKILL.md` + MCP)** | ✅ | ❌ *(runtime output compressor)* | ❌ *(live process monitor)* | ⚠️ *(security-only)* | ❌ |
+| **Interactive HTML & GitHub SVG Context Flamegraph** | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Eager Frontmatter vs. Lazy Skill Body Accounting** | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **Turn-by-Turn Prefix KV-Cache Bust Simulator** | ✅ | ❌ | ❌ | ❌ | ❌ |
+| **MCP Tool-Poisoning & Hidden-Unicode Scanner (`TF006` + SARIF)** | ✅ | ❌ | ❌ | ✅ | ❌ |
+| **Headless `<1s` CI PR Budget Gate & Snapshot Diff** | ✅ | ❌ | ❌ | ✅ | ❌ |
+| **Zero Mandatory Runtime Dependencies (`uvx` in `<200ms`)** | ✅ | ❌ | ❌ | ❌ | ❌ *(Node + Web UI)* |
+
+---
+
+## Built-In Diagnostic Rules (`TF001`–`TF006`)
+
+| Rule | Default Severity | What It Catches |
+| :--- | :---: | :--- |
+| **`TF001`** | `WARNING` / `ERROR` | **Eager MCP Schema Explosion:** Single MCP server injects `>=2,500` / `>=5,000` tokens of eager JSON Schema before Turn 1. |
+| **`TF002`** | `WARNING` | **Duplicate Cross-Agent Instructions:** `>=40%` 4-gram Jaccard overlap across `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, or `.cursorrules`. |
+| **`TF003`** | `WARNING` | **Cache-Busting Dynamic Prefix:** Live timestamps (`2026-...T...`), `{{NOW}}` macros, or `$(date)` / `$(git rev-parse)` inside static rules/schemas. |
+| **`TF004`** | `INFO` | **Unbounded Tool Output Contract:** Search/list/log MCP tools missing `limit`, `maxResults`, `maxChars`, or `cursor` bounds. |
+| **`TF005`** | `WARNING` | **Skill Frontmatter Bloat:** `SKILL.md` YAML `description` exceeds `180` tokens (defeating progressive disclosure). |
+| **`TF006`** | `ERROR` | **Tool-Poisoning & Hidden Unicode:** Zero-width / bidi control characters (`U+200B..U+2069`) or covert prompt-injection / secret-read directives in schemas. |
+
+---
+
+## FAQ
+
+<details>
+<summary><strong>Does tokflame send any repository code or transcripts over the network?</strong></summary>
+
+**Never.** `tokflame` runs 100% locally with zero network calls, zero analytics, and zero external CDN links in generated `.html` or `.svg` flamegraphs.
+</details>
+
+<details>
+<summary><strong>Why zero mandatory dependencies? How accurate is the token count?</strong></summary>
+
+Zero dependencies means `uvx tokflame` launches in ~150ms in air-gapped CI containers and developer laptops across Windows, macOS, and Linux. Its `bpe-calibrated` tokenizer models camelCase/snake_case subwords, JSON Schema punctuation, CJK characters, and base64 streams within ~3–6% of BPE encoders. If you want exact `o200k_base` encoding, install `pip install "tokflame[exact]"` (`tiktoken`) and `tokflame` switches automatically.
+</details>
+
+<details>
+<summary><strong>Does `tokflame scan` execute MCP servers in `.mcp.json`?</strong></summary>
+
+**Not by default.** Static scans never spawn child processes. If you want `tokflame` to query live stdio MCP servers for `tools/list`, pass `--probe-mcp` explicitly on trusted configs, or save static tool snapshots under `.tokflame/mcp/<server>.tools.json` for zero-execution CI checks.
+</details>
+
+---
+
+## Roadmap
+
+- [x] **v0.1:** Workspace cold-start profiler, `TF001`–`TF006` diagnostics, LCP prefix-cache simulator, zero-CDN HTML & SVG flamegraphs, SARIF 2.1.0, GitHub Action, stdio MCP server.
+- [ ] **v0.2:** Native auto-discovery of local session stores (`~/.claude/projects/`, `~/.codex/sessions/`, Cursor SQLite state) via `tokflame trace --latest`.
+- [ ] **v0.3:** `tokflame fix --dry-run` automated deduplication (`AGENTS.md` canonicalization + lazy MCP router wrapper generator).
+- [ ] **v0.4:** VS Code / Cursor status-bar extension showing live workspace cold-start token badge.
+
+---
+
+## Repository Setup (Maintainer Checklist & Suggested GitHub Topics)
+
+When publishing this repository on GitHub:
+
+1. **Repository About Description:**
+   `Speedscope & Lighthouse for AI coding agents: context-window & prompt-cache flamegraph profiler, MCP security scanner, and CI budget gate (100% local, zero API keys).`
+2. **Suggested GitHub Topics (add up to 20 in Repository → About → Settings):**
+   `mcp`, `mcp-server`, `ai-agents`, `codex`, `claude-code`, `cursor`, `gemini-cli`, `flamegraph`, `prompt-cache`, `context-window`, `llm-ops`, `developer-tools`, `cli`, `python`, `static-analysis`, `ai-security`, `prompt-injection`, `github-actions`, `sarif`, `zero-dependencies`
+3. **Enable Security & Releases:**
+   - Enable **Private Vulnerability Reporting** (referenced by [`SECURITY.md`](SECURITY.md)).
+   - Configure PyPI **Trusted Publisher (OIDC)** for `.github/workflows/release.yml` environment `pypi`.
+
+---
+
+## Documentation & Contributing
+
+- 📖 **[Usage Guide](docs/usage.md)** — Full CLI flags, CI workflows, SARIF upload, and MCP client configs.
+- 🏗️ **[Architecture Deep Dive](docs/architecture.md)** — Tokenizer calibration, eager/lazy accounting, and LCP cache simulation math.
+- 🤝 **[Contributing Guide](CONTRIBUTING.md)** · **[Security Policy](SECURITY.md)** · **[Code of Conduct](CODE_OF_CONDUCT.md)**
+
+Licensed under the [MIT License](LICENSE).

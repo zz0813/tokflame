@@ -1,0 +1,42 @@
+name: Bug Report
+description: Report an inaccurate token estimate, trace parse failure, or false-positive diagnostic
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a bug! Please strip any private source code or secrets from snippets.
+  - type: input
+    id: version
+    attributes:
+      label: tokflame & Python version
+      placeholder: "tokflame 0.1.0, Python 3.12.7, macOS 15 / Windows 11 / Ubuntu 24.04"
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Primary coding agent / MCP client
+      options:
+        - OpenAI Codex CLI
+        - Claude Code
+        - Cursor
+        - Gemini CLI
+        - OpenCode / Cline / Other
+        - Standalone CI / GitHub Actions
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction Steps
+      description: Commands run and minimal synthetic `AGENTS.md` / `.mcp.json` / JSONL snippet.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true

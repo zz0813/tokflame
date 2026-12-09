@@ -1,0 +1,92 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tokflame"
+version = "0.1.0"
+description = "Context-window & prompt-cache flamegraph profiler, security scanner, and CI budget gate for AI coding agents and MCP servers."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+  { name = "tokflame contributors" }
+]
+keywords = [
+  "ai-agents",
+  "mcp",
+  "mcp-server",
+  "codex",
+  "claude-code",
+  "cursor",
+  "gemini-cli",
+  "flamegraph",
+  "prompt-cache",
+  "context-window",
+  "token-profiler",
+  "developer-tools"
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Testing",
+  "Topic :: Security",
+  "Typing :: Typed"
+]
+dependencies = []
+
+[project.optional-dependencies]
+exact = ["tiktoken>=0.7.0"]
+dev = [
+  "mypy>=1.10.0",
+  "pytest>=8.0.0",
+  "ruff>=0.6.0"
+]
+
+[project.scripts]
+tokflame = "tokflame.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/zz0813/tokflame"
+Documentation = "https://github.com/zz0813/tokflame/tree/main/docs"
+Repository = "https://github.com/zz0813/tokflame"
+Issues = "https://github.com/zz0813/tokflame/issues"
+Changelog = "https://github.com/zz0813/tokflame/releases"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+tokflame = ["py.typed"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+# E501: embedded HTML/JS/CSS template strings and long Chinese remediation
+# messages are intentionally not wrapped at 100 columns.
+# RUF001: intentional typographic characters (e.g. "›" in the HTML breadcrumb).
+ignore = ["E501", "RUF001"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_configs = true
+mypy_path = "src"
+packages = ["tokflame"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
