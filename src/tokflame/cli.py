@@ -11,6 +11,13 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from tokflame import __version__
+from tokflame.badge import (
+    badge_color,
+    badge_message,
+    render_badge_svg,
+    render_shields_json,
+    shields_color,
+)
 from tokflame.cache_sim import analyze_trace_file, analyze_trace_lines
 from tokflame.diffing import diff_snapshot_files
 from tokflame.fixtures import build_demo_trace_lines, build_demo_workspace_files
@@ -31,7 +38,7 @@ from tokflame.render import (
 from tokflame.scanner import analyze_workspace_files, scan_workspace
 from tokflame.tokenizer import DEFAULT_MODEL, MODEL_PROFILES, get_model_profile
 
-_SUBCOMMANDS = frozenset({"demo", "scan", "trace", "check", "diff", "mcp", "mcp-ps"})
+_SUBCOMMANDS = frozenset({"demo", "scan", "trace", "check", "diff", "mcp", "mcp-ps", "badge"})
 
 
 def _configure_utf8_stdio() -> None:
@@ -175,6 +182,15 @@ def _build_parser() -> argparse.ArgumentParser:
     # tokflame mcp
     sub.add_parser("mcp", help="Start stdio JSON-RPC 2.0 MCP server for coding agents.")
 
+    # tokflame badge [PATH]
+    p_badge = sub.add_parser("badge", help="Write a README badge (SVG or shields.io endpoint JSON).")
+    p_badge.add_argument("path", nargs="?", default=".", help="Workspace directory (default: .)")
+    p_badge.add_argument("--demo", action="store_true", help="Badge for the built-in demo workspace.")
+    p_badge.add_argument("--model", default=argparse.SUPPRESS, choices=sorted(MODEL_PROFILES))
+    p_badge.add_argument("--label", default="context", help="Left-hand label (default: context).")
+    p_badge.add_argument("--format", default="svg", choices=["svg", "shields-json"])
+    p_badge.add_argument("--out", metavar="FILE", help="Write badge to file (default: stdout).")
+
     # tokflame mcp-ps (local runtime cost of MCP servers across agent sessions)
     p_ps = sub.add_parser(
         "mcp-ps",
@@ -222,6 +238,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "mcp-ps":
         return _cmd_mcp_ps(args)
+
+    if args.command == "badge":
+        return _cmd_badge(args)
 
     # Top-level `tokflame --demo`
     if getattr(args, "demo", False):
@@ -452,6 +471,28 @@ def _cmd_check(args: argparse.Namespace) -> int:
             fh.write(render_scan_markdown(report) + "\n")
 
     return 1 if failures else 0
+
+
+def _cmd_badge(args: argparse.Namespace) -> int:
+    if args.demo:
+        report = analyze_workspace_files(
+            workspace_label="demo-acme-monorepo",
+            files_map=build_demo_workspace_files(),
+            model=get_model_profile(args.model),
+        )
+    else:
+        try:
+            report = scan_workspace(args.path, model_name=args.model)
+        except FileNotFoundError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+    message = badge_message(report.cold_start_tokens, report.grade)
+    if args.format == "shields-json":
+        out = render_shields_json(args.label, message, shields_color(report.score))
+    else:
+        out = render_badge_svg(args.label, message, badge_color(report.score))
+    _emit_output(out, args.out)
+    return 0
 
 
 def _cmd_mcp_ps(args: argparse.Namespace) -> int:

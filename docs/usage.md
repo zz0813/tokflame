@@ -142,3 +142,13 @@ tokflame mcp-ps --format json   # machine-readable
 ```
 
 Columns: `Inst` (running copies), `Sess` (agent sessions holding a copy), `Procs` (processes incl. launcher trees), `Total MB` / `Avg MB` (resident memory). Servers with two or more copies are listed in a hint: run them once as a shared HTTP/SSE server and point agents at its URL, or enable them only in the projects that need them. The static counterpart is rule `TF007`, which `tokflame scan` / `check` report for `.mcp.json` entries.
+
+## 7. README Badge (`tokflame badge`)
+
+```bash
+tokflame badge . --out .github/tokflame-badge.svg                     # shields.io flat-style SVG
+tokflame badge . --format shields-json --out .github/tokflame-badge.json
+tokflame badge . --label "agent context" --model gpt-5-codex          # custom label / model
+```
+
+The message is `<cold-start tokens> tok · <grade>`; the color follows the health score (green ≥ 85, yellow ≥ 65, red below). The SVG is self-contained (no fonts or URLs to fetch). In CI, set the Action input `badge-output` to write it on every run.

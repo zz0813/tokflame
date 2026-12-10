@@ -30,6 +30,10 @@ inputs:
     description: "Optional path to export SARIF 2.1.0 security/quality findings"
     required: false
     default: ""
+  badge-output:
+    description: "Optional path to write a README context badge SVG (e.g. .github/tokflame-badge.svg)"
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -56,6 +60,19 @@ runs:
           --model "$TF_MODEL" \
           --format sarif \
           --out "$TF_SARIF_OUTPUT"
+
+    # Runs before the gate step, which exits 1 on failure and would skip a later badge step
+    - name: Write context badge (optional)
+      if: ${{ inputs.badge-output != '' }}
+      shell: bash
+      env:
+        TF_PATH: ${{ inputs.path }}
+        TF_MODEL: ${{ inputs.model }}
+        TF_BADGE_OUTPUT: ${{ inputs.badge-output }}
+      run: |
+        tokflame badge "$TF_PATH" \
+          --model "$TF_MODEL" \
+          --out "$TF_BADGE_OUTPUT"
 
     - name: Run tokflame CI gate
       shell: bash

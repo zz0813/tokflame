@@ -6,6 +6,7 @@ import io
 import json
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -176,6 +177,27 @@ class CliAndMcpTests(unittest.TestCase):
             rc = main(["mcp-ps"])
         self.assertEqual(rc, 0)
         self.assertIn("No MCP server processes", out.getvalue())
+
+    def test_badge_svg_and_shields_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            svg_out = Path(tmp) / "b.svg"
+            json_out = Path(tmp) / "b.json"
+            self.assertEqual(main(["badge", "--demo", "--out", str(svg_out)]), 0)
+            self.assertEqual(
+                main(["--model", "gpt-5-codex", "badge", "--demo", "--label", "ctx",
+                      "--format", "shields-json", "--out", str(json_out)]),
+                0,
+            )
+            title = ET.parse(svg_out).getroot().find("{http://www.w3.org/2000/svg}title")
+            assert title is not None and title.text is not None
+            self.assertTrue(title.text.startswith("context: "))
+            data = json.loads(json_out.read_text(encoding="utf-8"))
+            self.assertEqual(data["label"], "ctx")
+            self.assertIn(" tok · ", data["message"])
+
+    def test_badge_missing_path_exits_2(self) -> None:
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["badge", "does-not-exist-xyz"]), 2)
 
 
 if __name__ == "__main__":

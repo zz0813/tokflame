@@ -107,6 +107,23 @@ uvx tokflame mcp-ps --format json
 
 Servers running in two or more sessions are listed as candidates to run once as a shared HTTP server, or to enable only in the projects that need them. `mcp-ps` only reads the local process list; it changes nothing and is not part of the CI gate.
 
+### 6. Show Your Context Budget in Your README (`tokflame badge`)
+
+![context badge example](docs/badge-example.svg)
+
+```bash
+uvx tokflame badge . --out .github/tokflame-badge.svg     # flat SVG: cold-start tokens · grade
+uvx tokflame badge . --format shields-json --out .github/tokflame-badge.json
+```
+
+Then add one line to your README:
+
+```markdown
+![context budget](.github/tokflame-badge.svg)
+```
+
+Green means score ≥ 85, yellow ≥ 65, red below. To keep it fresh, let the GitHub Action write it (`badge-output: .github/tokflame-badge.svg`) and commit the file in your workflow. Prefer shields.io styling? Commit the JSON and use `https://img.shields.io/endpoint?url=<raw URL of the JSON>`; shields.io fetches that file, tokflame itself never makes a network call.
+
 ---
 
 ## Sample Output (`uvx tokflame --demo`)
