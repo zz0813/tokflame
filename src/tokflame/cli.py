@@ -28,9 +28,9 @@ from tokflame.procs import group_mcp_processes, list_processes
 from tokflame.render import (
     render_diff_markdown,
     render_diff_text,
-    render_mcp_usage_text,
     render_flamegraph_svg,
     render_interactive_html,
+    render_mcp_usage_text,
     render_scan_markdown,
     render_scan_sarif,
     render_scan_text,
