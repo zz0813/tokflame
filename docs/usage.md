@@ -171,3 +171,5 @@ tokflame probe --name fs --timeout 60 --format json -- npx -y @modelcontextproto
 ```
 
 `probe` starts the command as a stdio MCP server, sends `initialize` and `tools/list` (following `nextCursor` pages), never calls a tool, and stops the process. The schema is scored exactly like `tokflame scan --probe-mcp`. Exit code 2 means the server did not answer `tools/list` in time. Running a server runs its code: probe only packages you would install anyway, or use the [leaderboard](leaderboard.md), which measures popular servers on isolated GitHub runners (`scripts/leaderboard/servers.json`, `.github/workflows/leaderboard.yml`).
+
+To run the leaderboard workflow in your own fork, turn on *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests*. Without it the publish job pushes the `leaderboard/update` branch and fails with a hint, and you open the PR by hand. Locally, `python scripts/leaderboard/run.py measure --only-local` measures only tokflame's own server. Third-party packages run only on GitHub runners.

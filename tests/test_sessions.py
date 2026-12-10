@@ -12,16 +12,21 @@ from typing import Any
 
 from tokflame.models import ModelProfile
 from tokflame.sessions import (
+    SessionPricing,
     SessionUsage,
+    _read_codex_cwd,
+    build_codex_index,
     claude_project_key,
     find_sessions,
     load_session,
     parse_claude_session,
     parse_codex_session,
+    price_session,
     render_session_list_text,
     render_session_text,
     searched_locations,
 )
+from tokflame.tokenizer import get_model_profile, resolve_pricing_profile
 
 CLAUDE_PROFILE = ModelProfile(
     name="claude-4-sonnet",
@@ -48,6 +53,10 @@ def _write_jsonl(path: Path, lines: Sequence[str | dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     rendered = [item if isinstance(item, str) else json.dumps(item) for item in lines]
     path.write_text("\n".join(rendered) + "\n", encoding="utf-8")
+
+
+def _fixed_pricing(usage: SessionUsage, profile: ModelProfile) -> SessionPricing:
+    return price_session(usage, explicit=profile, resolve=lambda _: (profile, None))
 
 
 class TestClaudeProjectKey(unittest.TestCase):
@@ -215,15 +224,17 @@ class TestParseClaudeSession(unittest.TestCase):
             self.assertEqual(usage.subagent_files, 1)
             self.assertEqual(usage.prompt_tokens, 6550)
 
-            rendered = render_session_text(usage, CLAUDE_PROFILE)
+            pricing = _fixed_pricing(usage, CLAUDE_PROFILE)
+            rendered = render_session_text(usage, pricing)
             self.assertNotIn(secret_user, rendered)
             self.assertNotIn(secret_asst, rendered)
             self.assertNotIn("\x1b", rendered)
             self.assertIn("(+1 subagent transcript)", rendered)
             self.assertIn("6,550", rendered)
             self.assertNotIn("(1h:", rendered)
+            self.assertIn("Cwd:             E:\\Repo\\tok.flame", rendered)
 
-            rendered_list = render_session_list_text([(usage, CLAUDE_PROFILE)])
+            rendered_list = render_session_list_text([(usage, pricing)])
             self.assertNotIn(secret_user, rendered_list)
             self.assertNotIn(secret_asst, rendered_list)
             self.assertNotIn("\x1b", rendered_list)
@@ -302,8 +313,120 @@ class TestParseClaudeSession(unittest.TestCase):
             self.assertEqual(usage.cost_usd(CLAUDE_PROFILE), 2.7)
             self.assertEqual(usage.to_dict(CLAUDE_PROFILE)["cache_write_1h_tokens"], 250_000)
 
-            rendered = render_session_text(usage, CLAUDE_PROFILE)
+            rendered = render_session_text(usage, _fixed_pricing(usage, CLAUDE_PROFILE))
             self.assertIn("cache write: 350,000 (1h: 250,000)", rendered)
+
+    def test_per_request_pricing_main_and_subagent_models(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            session_path = Path(tmp) / "sess-mixed.jsonl"
+            _write_jsonl(
+                session_path,
+                [
+                    {
+                        "type": "assistant",
+                        "cwd": tmp,
+                        "timestamp": "2026-12-10T01:00:00Z",
+                        "message": {
+                            "id": "m_main",
+                            "model": "claude-opus-5-5",
+                            "usage": {"input_tokens": 1_000_000, "output_tokens": 0},
+                        },
+                    }
+                ],
+            )
+            sub_path = session_path.with_suffix("") / "subagents" / "agent-haiku.jsonl"
+            _write_jsonl(
+                sub_path,
+                [
+                    {
+                        "type": "assistant",
+                        "timestamp": "2026-12-10T01:01:00Z",
+                        "message": {
+                            "id": "m_sub",
+                            "model": "claude-haiku-5-5",
+                            "usage": {"input_tokens": 1_000_000, "output_tokens": 0},
+                        },
+                    }
+                ],
+            )
+
+            usage = parse_claude_session(session_path)
+            pricing = price_session(
+                usage,
+                explicit=None,
+                resolve=lambda m: resolve_pricing_profile(m, fallback="claude-4-sonnet"),
+            )
+            # Opus 5.5 ($4.00/M) + Haiku 5.5 long-prompt rate ($0.50/M for >100K prompt) = $4.50.
+            self.assertEqual(pricing.cost_usd, 4.50)
+            self.assertEqual(pricing.primary_profile.name, "claude-opus-5-5")
+            self.assertEqual(pricing.profile_names, ["claude-opus-5-5", "claude-haiku-5-5"])
+            self.assertEqual(pricing.warnings, [])
+            self.assertEqual(len(pricing.cost_by_model), 2)
+
+            priced_dict = usage.to_dict_priced(pricing)
+            self.assertEqual(priced_dict["cost_usd"], 4.50)
+            self.assertEqual(priced_dict["pricing_profile"], "claude-opus-5-5")
+            self.assertEqual(priced_dict["pricing_profiles"], ["claude-opus-5-5", "claude-haiku-5-5"])
+            self.assertIsNone(priced_dict["pricing_warning"])
+            self.assertEqual(len(priced_dict["cost_by_model"]), 2)
+
+            rendered = render_session_text(usage, pricing)
+            self.assertIn("Pricing profile: claude-opus-5-5, claude-haiku-5-5", rendered)
+            self.assertIn("$4.5000", rendered)
+
+    def test_haiku_5_5_short_and_long_prompt_rates(self) -> None:
+        haiku = get_model_profile("claude-haiku-5-5")
+        with tempfile.TemporaryDirectory() as tmp:
+            long_path = Path(tmp) / "haiku-long.jsonl"
+            _write_jsonl(
+                long_path,
+                [
+                    {
+                        "type": "assistant",
+                        "timestamp": "2026-12-10T01:00:00Z",
+                        "message": {
+                            "id": "m_long",
+                            "model": "claude-haiku-5-5",
+                            "usage": {"input_tokens": 150_000, "output_tokens": 1_000},
+                        },
+                    }
+                ],
+            )
+            short_path = Path(tmp) / "haiku-short.jsonl"
+            _write_jsonl(
+                short_path,
+                [
+                    {
+                        "type": "assistant",
+                        "timestamp": "2026-12-10T01:05:00Z",
+                        "message": {
+                            "id": "m_short",
+                            "model": "claude-haiku-5-5",
+                            "usage": {"input_tokens": 50_000, "output_tokens": 1_000},
+                        },
+                    }
+                ],
+            )
+
+            long_usage = parse_claude_session(long_path)
+            long_pricing = price_session(
+                long_usage,
+                explicit=None,
+                resolve=lambda m: resolve_pricing_profile(m, fallback="claude-4-sonnet"),
+            )
+            expected_long = round(150_000 * 0.50 / 1e6 + 1_000 * 2.50 / 1e6, 4)
+            self.assertEqual(long_pricing.cost_usd, expected_long)
+            self.assertEqual(long_usage.cost_usd(haiku), expected_long)
+
+            short_usage = parse_claude_session(short_path)
+            short_pricing = price_session(
+                short_usage,
+                explicit=None,
+                resolve=lambda m: resolve_pricing_profile(m, fallback="claude-4-sonnet"),
+            )
+            expected_short = round(50_000 * 0.10 / 1e6 + 1_000 * 0.50 / 1e6, 4)
+            self.assertEqual(short_pricing.cost_usd, expected_short)
+            self.assertEqual(short_usage.cost_usd(haiku), expected_short)
 
     def test_invalid_utf8_and_missing_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -422,10 +545,102 @@ class TestParseCodexSession(unittest.TestCase):
             self.assertEqual(usage.output_tokens, 400)
             self.assertEqual(usage.subagent_files, 0)
 
-            rendered = render_session_text(usage, CODEX_PROFILE)
+            rendered = render_session_text(usage, _fixed_pricing(usage, CODEX_PROFILE))
             self.assertNotIn(secret_prompt, rendered)
             self.assertIn("codex-session-9999", rendered)
             self.assertIn("gpt-5-codex", rendered)
+
+    def test_codex_model_switch_mid_session_buckets_sum_to_totals(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log_path = Path(tmp) / "rollout-switch.jsonl"
+            _write_jsonl(
+                log_path,
+                [
+                    {
+                        "timestamp": "2026-12-10T01:00:00Z",
+                        "type": "session_meta",
+                        "payload": {"id": "codex-switch", "cwd": tmp},
+                    },
+                    {
+                        "timestamp": "2026-12-10T01:00:01Z",
+                        "type": "turn_context",
+                        "payload": {"model": "gpt-6.2-sol"},
+                    },
+                    {
+                        "timestamp": "2026-12-10T01:01:00Z",
+                        "type": "event_msg",
+                        "payload": {
+                            "type": "token_count",
+                            "info": {
+                                "total_token_usage": {
+                                    "input_tokens": 1000,
+                                    "cached_input_tokens": 400,
+                                    "cache_write_input_tokens": 0,
+                                    "output_tokens": 100,
+                                    "total_tokens": 1100,
+                                }
+                            },
+                        },
+                    },
+                    {
+                        "timestamp": "2026-12-10T01:02:00Z",
+                        "type": "event_msg",
+                        "payload": {
+                            "type": "token_count",
+                            "info": {
+                                "total_token_usage": {
+                                    "input_tokens": 3000,
+                                    "cached_input_tokens": 1900,
+                                    "cache_write_input_tokens": 50,
+                                    "output_tokens": 350,
+                                    "total_tokens": 3350,
+                                }
+                            },
+                        },
+                    },
+                    {
+                        "timestamp": "2026-12-10T01:03:00Z",
+                        "type": "turn_context",
+                        "payload": {"model": "gpt-6.1-terra"},
+                    },
+                    {
+                        "timestamp": "2026-12-10T01:04:00Z",
+                        "type": "event_msg",
+                        "payload": {
+                            "type": "token_count",
+                            "info": {
+                                "total_token_usage": {
+                                    "input_tokens": 6000,
+                                    "cached_input_tokens": 4100,
+                                    "cache_write_input_tokens": 150,
+                                    "output_tokens": 600,
+                                    "total_tokens": 6600,
+                                }
+                            },
+                        },
+                    },
+                ],
+            )
+            usage = parse_codex_session(log_path)
+            self.assertEqual(set(usage.buckets), {("gpt-6.2-sol", False), ("gpt-6.1-terra", False)})
+            bucket_a = usage.buckets[("gpt-6.2-sol", False)]
+            bucket_b = usage.buckets[("gpt-6.1-terra", False)]
+            self.assertEqual((bucket_a.requests, bucket_a.input_tokens, bucket_a.cache_read_tokens, bucket_a.cache_write_tokens, bucket_a.output_tokens), (2, 1100, 1900, 50, 350))
+            self.assertEqual((bucket_b.requests, bucket_b.input_tokens, bucket_b.cache_read_tokens, bucket_b.cache_write_tokens, bucket_b.output_tokens), (1, 800, 2200, 100, 250))
+
+            self.assertEqual(sum(b.requests for b in usage.buckets.values()), usage.requests)
+            self.assertEqual(sum(b.input_tokens for b in usage.buckets.values()), usage.input_tokens)
+            self.assertEqual(sum(b.cache_read_tokens for b in usage.buckets.values()), usage.cache_read_tokens)
+            self.assertEqual(sum(b.cache_write_tokens for b in usage.buckets.values()), usage.cache_write_tokens)
+            self.assertEqual(sum(b.output_tokens for b in usage.buckets.values()), usage.output_tokens)
+
+            pricing = price_session(
+                usage,
+                explicit=None,
+                resolve=lambda m: resolve_pricing_profile(m, fallback="gpt-5-codex"),
+            )
+            self.assertEqual(pricing.primary_profile.name, "gpt-6.2-sol")
+            self.assertEqual(pricing.profile_names, ["gpt-6.2-sol", "gpt-6.1-terra"])
 
     def test_codex_cached_exceeds_input_floors_at_zero_and_stem_fallback(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -505,6 +720,13 @@ class TestUsageMathAndSerialization(unittest.TestCase):
         self.assertEqual(empty.prompt_tokens, 0)
         self.assertEqual(empty.cache_hit_pct, 0.0)
         self.assertEqual(empty.cost_usd(CODEX_PROFILE), 0.0)
+        empty_pricing = price_session(
+            empty,
+            explicit=None,
+            resolve=lambda m: resolve_pricing_profile(m, fallback="gpt-5-codex"),
+        )
+        self.assertEqual(empty_pricing.cost_usd, 0.0)
+        self.assertEqual(empty_pricing.primary_profile.name, "gpt-5-codex")
 
 
 class TestDiscoveryAndRendering(unittest.TestCase):
@@ -567,6 +789,14 @@ class TestDiscoveryAndRendering(unittest.TestCase):
                 ],
             )
 
+            # Prebuilt Codex index returns identical results.
+            index = build_codex_index(home)
+            self.assertEqual([p for _, p, _ in index], [x_match_newest, x_other, x_match_mid])
+            self.assertEqual(
+                find_sessions(target_cwd, home=home, agent="auto", limit=10, codex_index=index),
+                all_found,
+            )
+
             # Limit respected.
             self.assertEqual(
                 find_sessions(target_cwd, home=home, agent="auto", limit=2),
@@ -606,6 +836,14 @@ class TestDiscoveryAndRendering(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_session("unknown", c_new)
 
+    def test_read_codex_cwd_stops_after_20_records(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rollout-late-meta.jsonl"
+            filler = [{"type": "event_msg", "payload": {"type": "other"}} for _ in range(20)]
+            filler.append({"type": "session_meta", "payload": {"cwd": "/late/cwd"}})
+            _write_jsonl(path, filler)
+            self.assertIsNone(_read_codex_cwd(path))
+
     def test_render_text_and_list_text(self) -> None:
         self.assertEqual(render_session_list_text([]), "No sessions found.")
 
@@ -613,6 +851,7 @@ class TestDiscoveryAndRendering(unittest.TestCase):
             agent="claude-code",
             path="/fake/sess1.jsonl",
             session_id="abcdef1234567890",
+            cwd="/fake/work",
             model="claude-4-sonnet",
             started="2026-12-10T01:00:00Z",
             ended="2026-12-10T01:15:30Z",
@@ -637,9 +876,13 @@ class TestDiscoveryAndRendering(unittest.TestCase):
             output_tokens=1000,
         )
 
-        detail = render_session_text(u1, CLAUDE_PROFILE)
+        p1 = _fixed_pricing(u1, CLAUDE_PROFILE)
+        p2 = _fixed_pricing(u2, CODEX_PROFILE)
+
+        detail = render_session_text(u1, p1)
         self.assertIn("claude-code", detail)
         self.assertIn("abcdef1234567890", detail)
+        self.assertIn("Cwd:             /fake/work", detail)
         self.assertIn("claude-4-sonnet", detail)
         self.assertIn("12 (+2 subagent transcripts)", detail)
         self.assertIn("10,000", detail)
@@ -647,7 +890,7 @@ class TestDiscoveryAndRendering(unittest.TestCase):
         self.assertIn(f"${u1.cost_usd(CLAUDE_PROFILE):.4f}", detail)
         self.assertNotIn("\x1b", detail)
 
-        table = render_session_list_text([(u1, CLAUDE_PROFILE), (u2, CODEX_PROFILE)])
+        table = render_session_list_text([(u1, p1), (u2, p2)])
         self.assertIn("2026-12-10T01:15", table)
         self.assertIn("2026-12-09T20:30", table)
         self.assertIn("abcdef12", table)

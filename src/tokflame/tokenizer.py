@@ -96,13 +96,18 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         cached_input_usd_per_m=0.30,
         output_usd_per_m=15.00,
     ),
-    # shortcut: uses the <=100K-prompt rate card; split per request if long prompts matter
+    # shortcut: sessions split prompts at a fixed 100K (LONG_PROMPT_SPLIT); a model with another
+    # threshold needs per-profile splitting
     "claude-haiku-5-5": ModelProfile(
         name="claude-haiku-5-5",
         context_window=1_000_000,
         uncached_input_usd_per_m=0.10,
         cached_input_usd_per_m=0.01,
         output_usd_per_m=0.50,
+        long_prompt_threshold=100_000,
+        long_uncached_input_usd_per_m=0.50,
+        long_cached_input_usd_per_m=0.05,
+        long_output_usd_per_m=2.50,
     ),
     "claude-haiku-4-5": ModelProfile(
         name="claude-haiku-4-5",
@@ -188,6 +193,10 @@ _PRICING_ID_ALIASES: dict[str, str] = {
     "claude-opus-4-8": "claude-opus-5",
     "claude-opus-4-7": "claude-opus-5",
     "claude-opus-4-6": "claude-opus-5",
+    "claude-opus-4-5": "claude-opus-5",
+    "claude-sonnet-4": "claude-4-sonnet",
+    "claude-sonnet-4-5": "claude-4-sonnet",
+    "claude-3-7-sonnet": "claude-4-sonnet",
 }
 
 _FAMILY_DEFAULTS: tuple[tuple[str, str], ...] = (
@@ -205,7 +214,8 @@ _FAMILY_DEFAULTS: tuple[tuple[str, str], ...] = (
 
 _BRACKET_SUFFIX_RE = re.compile(r"\[[^\]]*\]$")
 _VENDOR_PREFIX_RE = re.compile(r"^(?:(?:.*\.)?anthropic\.|(?:openai|google|anthropic)/)")
-_DATE_SUFFIX_RE = re.compile(r"[-@]\d{8}$")
+_BEDROCK_VERSION_RE = re.compile(r"-v\d+(?::\d+)?$")
+_DATE_SUFFIX_RE = re.compile(r"(?:[-@]\d{8}|-\d{4}-\d{2}-\d{2})$")
 _FAMILY_SPLIT_RE = re.compile(r"[-._]")
 
 DEFAULT_MODEL = "claude-4-sonnet"
@@ -256,6 +266,7 @@ def resolve_pricing_profile(model_id: str, *, fallback: str) -> tuple[ModelProfi
     key = raw.lower()
     key = _BRACKET_SUFFIX_RE.sub("", key)
     key = _VENDOR_PREFIX_RE.sub("", key)
+    key = _BEDROCK_VERSION_RE.sub("", key)
     key = _DATE_SUFFIX_RE.sub("", key)
 
     exact = _lookup_pricing_profile(key)

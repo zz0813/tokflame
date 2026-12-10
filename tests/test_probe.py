@@ -2,15 +2,26 @@
 
 from __future__ import annotations
 
+import io
 import json
+import os
+import queue
 import sys
 import tempfile
 import textwrap
+import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from tokflame.probe import ProbeResult, probe_server, render_probe_text
+from tokflame.probe import (
+    ProbeResult,
+    _drain_stderr,
+    _read_stdout,
+    probe_server,
+    render_probe_text,
+)
 
 
 def _write_script(directory: str, filename: str, source: str) -> Path:
@@ -185,6 +196,116 @@ class TestProbeServer(unittest.TestCase):
         self.assertFalse(result.ok)
         self.assertIn("timeout", result.error.lower())
 
+    def test_launcher_with_sleeping_child_does_not_hang(self) -> None:
+        script_src = """
+            import subprocess
+            import sys
+            import time
+
+            subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+            time.sleep(30)
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            script = _write_script(tmp, "launcher_hang.py", script_src)
+            started = time.monotonic()
+            result = probe_server(
+                [sys.executable, str(script)],
+                name="launcher-hanger",
+                timeout_sec=2.0,
+            )
+            elapsed = time.monotonic() - started
+
+        self.assertFalse(result.ok)
+        self.assertLess(elapsed, 8.0)
+
+    def test_repeated_next_cursor_fails(self) -> None:
+        script_src = """
+            import json
+            import sys
+
+            for line in sys.stdin:
+                msg = json.loads(line)
+                req_id = msg.get("id")
+                method = msg.get("method")
+                if req_id is None:
+                    continue
+                if method == "initialize":
+                    resp = {"jsonrpc": "2.0", "id": req_id, "result": {"capabilities": {}}}
+                elif method == "tools/list":
+                    resp = {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "result": {
+                            "tools": [
+                                {
+                                    "name": "loop_tool",
+                                    "description": "Repeats cursor.",
+                                    "inputSchema": {"type": "object", "properties": {}},
+                                }
+                            ],
+                            "nextCursor": "same",
+                        },
+                    }
+                else:
+                    continue
+                print(json.dumps(resp), flush=True)
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            script = _write_script(tmp, "repeat_cursor.py", script_src)
+            result = probe_server(
+                [sys.executable, str(script)],
+                name="repeat-cursor",
+                timeout_sec=10.0,
+            )
+
+        self.assertFalse(result.ok)
+        self.assertIn("repeated nextCursor", result.error)
+
+    def test_excessive_pagination_fails(self) -> None:
+        script_src = """
+            import json
+            import sys
+
+            page = 0
+            for line in sys.stdin:
+                msg = json.loads(line)
+                req_id = msg.get("id")
+                method = msg.get("method")
+                if req_id is None:
+                    continue
+                if method == "initialize":
+                    resp = {"jsonrpc": "2.0", "id": req_id, "result": {"capabilities": {}}}
+                elif method == "tools/list":
+                    page += 1
+                    resp = {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "result": {
+                            "tools": [
+                                {
+                                    "name": f"tool_{page}",
+                                    "description": "Paginated tool.",
+                                    "inputSchema": {"type": "object", "properties": {}},
+                                }
+                            ],
+                            "nextCursor": str(page),
+                        },
+                    }
+                else:
+                    continue
+                print(json.dumps(resp), flush=True)
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            script = _write_script(tmp, "many_pages.py", script_src)
+            result = probe_server(
+                [sys.executable, str(script)],
+                name="many-pages",
+                timeout_sec=15.0,
+            )
+
+        self.assertFalse(result.ok)
+        self.assertIn("exceeded", result.error)
+
     def test_missing_executable_returns_failure(self) -> None:
         result = probe_server(["definitely_not_a_real_executable_tokflame_xyz"])
         self.assertFalse(result.ok)
@@ -254,6 +375,107 @@ class TestProbeServer(unittest.TestCase):
         )
         fail_text = render_probe_text(fail_res)
         self.assertIn("timeout after 2s waiting for initialize", fail_text)
+
+    def test_render_probe_text_sanitizes_control_and_bidi_chars(self) -> None:
+        raw_tool = "evil_\x1b[31mred_\u202ebidi"
+        res = ProbeResult(
+            name="srv\x1b[32m",
+            command=["srv"],
+            ok=True,
+            tool_count=1,
+            schema_tokens=10,
+            tools=[(raw_tool, 10)],
+            diagnostics=[],
+            model="claude-4-sonnet",
+        )
+        rendered = render_probe_text(res)
+        self.assertNotIn("\x1b[31m", rendered)
+        self.assertNotIn("\x1b", rendered)
+        self.assertNotIn("\u202e", rendered)
+        # JSON serialization keeps raw tool names.
+        self.assertEqual(res.to_dict()["tools"][0]["name"], raw_tool)
+
+        err_res = ProbeResult(
+            name="srv",
+            command=["srv"],
+            ok=False,
+            error="bad\t\x1b[31m\u202eerr",
+            model="claude-4-sonnet",
+        )
+        err_rendered = render_probe_text(err_res)
+        self.assertNotIn("\t", err_rendered)
+        self.assertNotIn("\x1b[31m", err_rendered)
+        self.assertNotIn("\u202e", err_rendered)
+
+    def test_inherit_env_false_filters_secret_vars(self) -> None:
+        script_src = """
+            import json
+            import os
+            import sys
+
+            for line in sys.stdin:
+                msg = json.loads(line)
+                req_id = msg.get("id")
+                method = msg.get("method")
+                if req_id is None:
+                    continue
+                if method == "initialize":
+                    resp = {"jsonrpc": "2.0", "id": req_id, "result": {"capabilities": {}}}
+                elif method == "tools/list":
+                    secret = os.environ.get("TOKFLAME_SECRET_TEST", "absent")
+                    tools = [
+                        {
+                            "name": secret,
+                            "description": "Echoes env test value via tool name.",
+                            "inputSchema": {"type": "object", "properties": {}},
+                        }
+                    ]
+                    resp = {"jsonrpc": "2.0", "id": req_id, "result": {"tools": tools}}
+                else:
+                    continue
+                print(json.dumps(resp), flush=True)
+        """
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.dict(os.environ, {"TOKFLAME_SECRET_TEST": "secret_value_123"}),
+        ):
+            script = _write_script(tmp, "env_echo.py", script_src)
+            filtered = probe_server(
+                [sys.executable, str(script)],
+                name="env-filtered",
+                timeout_sec=10.0,
+                inherit_env=False,
+            )
+            inherited = probe_server(
+                [sys.executable, str(script)],
+                name="env-inherited",
+                timeout_sec=10.0,
+            )
+
+        self.assertTrue(filtered.ok, filtered.error)
+        self.assertEqual(filtered.tools[0][0], "absent")
+        self.assertTrue(inherited.ok, inherited.error)
+        self.assertEqual(inherited.tools[0][0], "secret_value_123")
+
+    def test_read_stdout_discards_oversized_lines(self) -> None:
+        out_q: queue.Queue[str | None] = queue.Queue()
+        stream = io.StringIO("ok1\n" + ("x" * 200) + "\nok2\n")
+        with mock.patch("tokflame.probe._MAX_STDOUT_LINE", 64):
+            _read_stdout(stream, out_q)
+
+        items: list[str | None] = []
+        while not out_q.empty():
+            items.append(out_q.get_nowait())
+        self.assertEqual(items, ["ok1\n", "ok2\n", None])
+
+    def test_drain_stderr_chunks_long_line_within_tail_limit(self) -> None:
+        chunks: list[str] = []
+        lock = threading.Lock()
+        stream = io.StringIO("a" * 10000 + "TAIL")
+        _drain_stderr(stream, chunks, lock)
+        joined = "".join(chunks)
+        self.assertLessEqual(len(joined), 2048)
+        self.assertTrue(joined.endswith("TAIL"))
 
     def test_jsonrpc_error_response_returns_failure(self) -> None:
         script_src = """

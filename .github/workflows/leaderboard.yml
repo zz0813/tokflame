@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Runs third-party MCP servers: read-only token, no secrets, results leave only as an artifact
+  # Runs third-party MCP servers: read-only token, no secrets, results leave only as a JSON artifact
   measure:
     name: Measure pinned MCP servers
     runs-on: ubuntu-latest
@@ -32,17 +32,17 @@ jobs:
           node-version: "22"
       - name: Install tokflame and uv
         run: python -m pip install . uv
+      # Exits 3 (and skips publishing) when no server could be measured
       - name: Probe servers (initialize + tools/list only)
-        run: python scripts/leaderboard/run.py --timeout 180
+        run: python scripts/leaderboard/run.py measure --timeout 180
       - uses: actions/upload-artifact@v4
         with:
           name: leaderboard
-          path: |
-            docs/leaderboard.md
-            docs/leaderboard.json
+          path: docs/leaderboard.json
           if-no-files-found: error
 
-  # Never executes measured code: only commits the artifact and opens a PR for review
+  # Never executes measured code: validates the JSON against servers.json, re-renders the table, opens a PR
+  # Needs Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests"
   publish:
     name: Open leaderboard PR
     needs: measure
@@ -52,28 +52,41 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tokflame
+        run: python -m pip install .
       - uses: actions/download-artifact@v4
         with:
           name: leaderboard
-          path: docs
-      - name: Commit and open PR if changed
+          path: ${{ runner.temp }}/leaderboard
+      - name: Validate artifact and render Markdown
+        id: render
+        run: python scripts/leaderboard/run.py publish --in "$RUNNER_TEMP/leaderboard/leaderboard.json"
+      - name: Push branch and open PR
+        if: steps.render.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.run_id }}
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if git diff --quiet -- docs/leaderboard.md docs/leaderboard.json \
-             && [ -z "$(git ls-files --others --exclude-standard docs/leaderboard.*)" ]; then
-            echo "Leaderboard unchanged."
-            exit 0
-          fi
-          branch="leaderboard/update-$RUN_ID"
+          branch="leaderboard/update"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
+          git switch -C "$branch"
           git add docs/leaderboard.md docs/leaderboard.json
           git commit -m "Update MCP schema leaderboard"
-          git push origin "$branch"
+          # One rolling branch: an open PR picks up the new measurement instead of a new PR each week
+          git push --force origin "$branch"
+          open_pr="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')"
+          if [ -n "$open_pr" ]; then
+            echo "Updated open PR #$open_pr."
+            exit 0
+          fi
           gh pr create --title "Update MCP schema leaderboard" \
             --body "Automated measurement from workflow run $RUN_ID (initialize + tools/list only, pinned versions)." \
-            --base "$BASE_BRANCH" --head "$branch"
+            --base "$BASE_BRANCH" --head "$branch" || {
+            echo "::error::Could not open the PR. Enable Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests', or open a PR from branch $branch by hand."
+            exit 1
+          }

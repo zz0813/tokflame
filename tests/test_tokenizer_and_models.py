@@ -82,6 +82,29 @@ class TokenizerAndModelsTests(unittest.TestCase):
         self.assertEqual(profile.name, "gpt-6.2-sol")
         self.assertIsNone(warn)
 
+    def test_resolve_pricing_profile_bedrock_iso_dates_and_sonnet_opus_aliases(self) -> None:
+        cases = [
+            ("us.anthropic.claude-haiku-4-5-20251001-v1:0", "claude-4-sonnet", "claude-haiku-4-5"),
+            ("claude-sonnet-4-20250514", "claude-4-sonnet", "claude-4-sonnet"),
+            ("claude-sonnet-4-5-20250929", "claude-4-sonnet", "claude-4-sonnet"),
+            ("claude-3-7-sonnet", "claude-4-sonnet", "claude-4-sonnet"),
+            ("claude-opus-4-5", "claude-4-sonnet", "claude-opus-5"),
+            ("gpt-6.2-sol-2026-11-01", "gpt-5-codex", "gpt-6.2-sol"),
+        ]
+        for model_id, fallback, expected in cases:
+            with self.subTest(model_id=model_id):
+                profile, warn = resolve_pricing_profile(model_id, fallback=fallback)
+                self.assertEqual(profile.name, expected)
+                self.assertIsNone(warn)
+
+    def test_haiku_5_5_long_prompt_rates(self) -> None:
+        haiku = get_model_profile("claude-haiku-5-5")
+        self.assertEqual(haiku.long_prompt_threshold, 100_000)
+        self.assertEqual(haiku.long_uncached_input_usd_per_m, 0.50)
+        self.assertEqual(haiku.long_cached_input_usd_per_m, 0.05)
+        self.assertEqual(haiku.long_output_usd_per_m, 2.50)
+        self.assertEqual(get_model_profile("claude-opus-5-5").long_prompt_threshold, 0)
+
     def test_resolve_pricing_profile_family_guess_unknown_and_empty(self) -> None:
         profile, warn = resolve_pricing_profile("claude-opus-6", fallback="claude-4-sonnet")
         self.assertEqual(profile.name, "claude-opus-5-5")

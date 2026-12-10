@@ -11,7 +11,8 @@ Generated: `not yet measured` | tokflame `v0.1.0` | Model: `claude-4-sonnet`
 
 ## Methodology
 
-- Runs on an isolated GitHub-hosted runner with read-only permissions and no secrets.
+- Measurements run on an isolated GitHub-hosted runner with read-only permissions.
+- Servers run with a minimal environment allowlist and an empty temporary working directory; the published table is re-rendered from validated JSON by a separate job.
 - Each server receives only `initialize`, `notifications/initialized`, and `tools/list`; no tools are ever called.
 - Package versions are pinned explicitly in `scripts/leaderboard/servers.json`.
 - Token counts come from `tokflame`'s offline token estimator (estimates, not vendor tokenizer counts).
@@ -29,7 +30,7 @@ pip install tokflame
 tokflame probe -- npx -y <package>@<version>
 ```
 
-Automated measurements are driven by `.github/workflows/leaderboard.yml`.
+Automated measurements are driven by `.github/workflows/leaderboard.yml`; to run it in a fork, enable *Settings > Actions > General > Allow GitHub Actions to create and approve pull requests*. Locally, `run.py measure --only-local` measures only tokflame itself.
 
 ## Corrections & opt-out
 

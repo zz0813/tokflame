@@ -26,6 +26,10 @@ class ModelProfile:
     output_usd_per_m: float
     chars_per_token_prose: float = 3.95
     chars_per_token_code: float = 3.25
+    long_prompt_threshold: int = 0
+    long_uncached_input_usd_per_m: float = 0.0
+    long_cached_input_usd_per_m: float = 0.0
+    long_output_usd_per_m: float = 0.0
 
 
 @dataclass(slots=True)

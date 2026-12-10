@@ -11,6 +11,7 @@ import signal
 import subprocess
 import threading
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Any
@@ -23,8 +24,31 @@ from tokflame.tokenizer import DEFAULT_MODEL, get_model_profile
 
 _MCP_PROTOCOL_VERSION = "2024-11-05"
 _MAX_PAGES = 50
+_MAX_STDOUT_LINE = 16 * 1024 * 1024
+_STDERR_READ_CHUNK = 4096
 _STDERR_TAIL_LIMIT = 2048
 _SCHEMA_RULE_IDS: frozenset[str] = frozenset({"TF001", "TF004", "TF006"})
+_SAFE_ENV_ALLOWLIST: frozenset[str] = frozenset(
+    {
+        "PATH",
+        "HOME",
+        "USERPROFILE",
+        "SYSTEMROOT",
+        "SYSTEMDRIVE",
+        "WINDIR",
+        "COMSPEC",
+        "PATHEXT",
+        "TEMP",
+        "TMP",
+        "TMPDIR",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "PROGRAMDATA",
+        "PROGRAMFILES",
+        "LANG",
+        "LC_ALL",
+    }
+)
 
 
 @dataclass(slots=True)
@@ -61,10 +85,39 @@ def _default_name(cmd: list[str]) -> str:
     return server_label(cmdline, Path(cmd[0]).name)
 
 
+def _sanitize(text: str) -> str:
+    return "".join("?" if unicodedata.category(ch) in {"Cc", "Cf"} else ch for ch in text)
+
+
+def _build_env(env: dict[str, str] | None, *, inherit_env: bool) -> dict[str, str]:
+    if inherit_env:
+        proc_env = os.environ.copy()
+    elif os.name == "nt":
+        proc_env = {k: v for k, v in os.environ.items() if k.upper() in _SAFE_ENV_ALLOWLIST}
+    else:
+        proc_env = {k: v for k, v in os.environ.items() if k in _SAFE_ENV_ALLOWLIST}
+    # We decode stdout as UTF-8; without this, Python servers on e.g. cp950 consoles crash
+    proc_env.setdefault("PYTHONIOENCODING", "utf-8")
+    if env:
+        proc_env.update(env)
+    return proc_env
+
+
 def _read_stdout(stream: IO[str], out_queue: queue.Queue[str | None]) -> None:
+    dropping = False
     try:
-        for line in stream:
-            out_queue.put(line)
+        while True:
+            chunk = stream.readline(_MAX_STDOUT_LINE)
+            if not chunk:
+                break
+            if dropping:
+                if chunk.endswith("\n"):
+                    dropping = False
+                continue
+            if len(chunk) >= _MAX_STDOUT_LINE and not chunk.endswith("\n"):
+                dropping = True
+                continue
+            out_queue.put(chunk)
     except (OSError, ValueError):
         pass
     finally:
@@ -74,10 +127,13 @@ def _read_stdout(stream: IO[str], out_queue: queue.Queue[str | None]) -> None:
 def _drain_stderr(stream: IO[str], chunks: list[str], lock: threading.Lock) -> None:
     total = 0
     try:
-        for line in stream:
+        while True:
+            chunk = stream.readline(_STDERR_READ_CHUNK)
+            if not chunk:
+                break
             with lock:
-                chunks.append(line)
-                total += len(line)
+                chunks.append(chunk)
+                total += len(chunk)
                 while total > _STDERR_TAIL_LIMIT and len(chunks) > 1:
                     total -= len(chunks.pop(0))
                 if total > _STDERR_TAIL_LIMIT and chunks:
@@ -98,16 +154,31 @@ def _last_stderr_line(chunks: list[str], lock: threading.Lock) -> str:
 
 
 def _signal_tree(proc: subprocess.Popen[str], *, kill: bool) -> None:
-    # Launchers (npx, uvx) start the real server as a child; on POSIX signal the whole group
-    if os.name != "nt":
+    if os.name == "nt":
+        # Kill the tree while the launcher PID exists; terminate() would orphan its children.
+        try:
+            res = subprocess.run(
+                ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                capture_output=True,
+                timeout=10,
+                check=False,
+            )
+            if res.returncode == 0:
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
+        with contextlib.suppress(OSError):
+            proc.kill()
+    else:
+        # Launchers (npx, uvx) start the real server as a child; on POSIX signal the whole group
         with contextlib.suppress(OSError):
             os.killpg(proc.pid, signal.SIGKILL if kill else signal.SIGTERM)
             return
-    with contextlib.suppress(OSError):
-        if kill:
-            proc.kill()
-        else:
-            proc.terminate()
+        with contextlib.suppress(OSError):
+            if kill:
+                proc.kill()
+            else:
+                proc.terminate()
 
 
 def _terminate_process(proc: subprocess.Popen[str]) -> None:
@@ -124,6 +195,10 @@ def _terminate_process(proc: subprocess.Popen[str]) -> None:
         _signal_tree(proc, kill=True)
         with contextlib.suppress(OSError, subprocess.TimeoutExpired):
             proc.wait(timeout=2.0)
+    if os.name != "nt":
+        # Reap any child that outlived the launcher after wait() returned.
+        with contextlib.suppress(OSError):
+            os.killpg(proc.pid, signal.SIGKILL)
 
 
 def _send_message(stream: IO[str], payload: dict[str, Any]) -> None:
@@ -143,7 +218,7 @@ def _format_exit_error(
             proc.wait(timeout=1.0)
     stderr_thread.join(timeout=0.5)
     code_str = str(proc.returncode) if proc.returncode is not None else "unknown"
-    tail = _last_stderr_line(stderr_chunks, stderr_lock)
+    tail = _sanitize(_last_stderr_line(stderr_chunks, stderr_lock))
     msg = f"server exited (code {code_str}) before {phase}"
     return f"{msg}: {tail}" if tail else msg
 
@@ -193,7 +268,7 @@ def _wait_for_response(
                 detail = f"{err_msg} (code {code_val})" if code_val is not None else str(err_msg)
             else:
                 detail = str(err_obj)
-            return None, f"error response: {detail}"
+            return None, f"error response: {_sanitize(detail)}"
 
         result = msg.get("result")
         if not isinstance(result, dict):
@@ -276,6 +351,7 @@ def probe_server(
     timeout_sec: float = 30.0,
     env: dict[str, str] | None = None,
     cwd: Path | None = None,
+    inherit_env: bool = True,
 ) -> ProbeResult:
     """Spawn a stdio MCP server, fetch `tools/list`, and score its eager schema tokens."""
     profile = get_model_profile(model_name)
@@ -291,12 +367,7 @@ def probe_server(
     label = name or _default_name(cmd)
     resolved_exe = shutil.which(cmd[0]) or cmd[0]
     launch_cmd = [resolved_exe, *cmd[1:]]
-
-    proc_env = os.environ.copy()
-    # We decode stdout as UTF-8; without this, Python servers on e.g. cp950 consoles crash
-    proc_env.setdefault("PYTHONIOENCODING", "utf-8")
-    if env:
-        proc_env.update(env)
+    proc_env = _build_env(env, inherit_env=inherit_env)
 
     try:
         proc = subprocess.Popen(
@@ -397,6 +468,7 @@ def probe_server(
                 )
 
         cursor: str | None = None
+        seen_cursors: set[str] = set()
         req_id = 2
         if error_msg is None:
             for _ in range(_MAX_PAGES):
@@ -438,17 +510,25 @@ def probe_server(
                 next_cursor = page_result.get("nextCursor")
                 if not isinstance(next_cursor, str) or not next_cursor:
                     break
+                if next_cursor in seen_cursors:
+                    error_msg = "tools/list returned a repeated nextCursor"
+                    break
+                seen_cursors.add(next_cursor)
                 cursor = next_cursor
                 req_id += 1
+            else:
+                error_msg = f"tools/list exceeded {_MAX_PAGES} pages"
     finally:
         with contextlib.suppress(OSError):
             proc.stdin.close()
         _terminate_process(proc)
-        for stream in (proc.stdout, proc.stderr):
-            with contextlib.suppress(OSError):
-                stream.close()
         stdout_thread.join(timeout=0.5)
         stderr_thread.join(timeout=0.5)
+        for thread, stream in ((stdout_thread, proc.stdout), (stderr_thread, proc.stderr)):
+            # A blocked reader holds the buffer lock, so close() would hang.
+            if not thread.is_alive():
+                with contextlib.suppress(OSError):
+                    stream.close()
 
     if error_msg is not None:
         return ProbeResult(
@@ -465,18 +545,18 @@ def probe_server(
 def render_probe_text(result: ProbeResult) -> str:
     """Render a terminal summary for a single MCP server probe result."""
     lines: list[str] = [
-        f"MCP Probe: {result.name}",
+        f"MCP Probe: {_sanitize(result.name)}",
         f"Command  : {' '.join(result.command)}",
         f"Model    : {result.model}",
     ]
     if not result.ok:
-        lines.append(f"Error    : {result.error}")
+        lines.append(f"Error    : {_sanitize(result.error)}")
         return "\n".join(lines)
 
     lines.append(f"Tools: {result.tool_count}   Schema tokens: {result.schema_tokens:,}")
 
     if result.tools:
-        shown = result.tools[:10]
+        shown = [(_sanitize(tool_name), tokens) for tool_name, tokens in result.tools[:10]]
         name_w = max(len("Tool"), *(len(tool_name) for tool_name, _ in shown))
         lines.append("")
         lines.append(f"Top Tools (showing {len(shown)} of {result.tool_count}):")
@@ -494,6 +574,7 @@ def render_probe_text(result: ProbeResult) -> str:
     else:
         lines.append(f"Findings ({len(result.diagnostics)}):")
         for diag in result.diagnostics:
-            lines.append(f"  [{diag.rule_id}] {diag.title} — {diag.location}")
+            title, location = _sanitize(diag.title), _sanitize(diag.location)
+            lines.append(f"  [{diag.rule_id}] {title} — {location}")
 
     return "\n".join(lines)

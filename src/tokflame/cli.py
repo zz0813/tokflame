@@ -9,7 +9,6 @@ import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 from tokflame import __version__
 from tokflame.badge import (
@@ -23,7 +22,7 @@ from tokflame.cache_sim import analyze_trace_file, analyze_trace_lines
 from tokflame.diffing import diff_snapshot_files
 from tokflame.fixtures import build_demo_trace_lines, build_demo_workspace_files
 from tokflame.mcp_server import serve_stdio
-from tokflame.models import ModelProfile, ScanReport, Severity, TraceReport
+from tokflame.models import ScanReport, Severity, TraceReport
 from tokflame.probe import probe_server, render_probe_text
 from tokflame.procs import group_mcp_processes, list_processes
 from tokflame.render import (
@@ -39,9 +38,12 @@ from tokflame.render import (
 )
 from tokflame.scanner import analyze_workspace_files, scan_workspace
 from tokflame.sessions import (
+    SessionPricing,
     SessionUsage,
+    build_codex_index,
     find_sessions,
     load_session,
+    price_session,
     render_session_list_text,
     render_session_text,
     searched_locations,
@@ -212,6 +214,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p_badge.add_argument("path", nargs="?", default=".", help="Workspace directory (default: .)")
     p_badge.add_argument("--demo", action="store_true", help="Badge for the built-in demo workspace.")
     p_badge.add_argument("--model", default=argparse.SUPPRESS, choices=sorted(MODEL_PROFILES))
+    p_badge.add_argument(
+        "--probe-mcp",
+        action="store_true",
+        help="Spawn configured stdio MCP servers to query live `tools/list` schemas.",
+    )
     p_badge.add_argument("--label", default="context", help="Left-hand label (default: context).")
     p_badge.add_argument("--format", default="svg", choices=["svg", "shields-json"])
     p_badge.add_argument("--out", metavar="FILE", help="Write badge to file (default: stdout).")
@@ -450,34 +457,43 @@ def _cmd_trace(args: argparse.Namespace) -> int:
     return 0
 
 
-def _session_profile(
-    args: argparse.Namespace, usage: SessionUsage
-) -> tuple[ModelProfile, str | None]:
-    # Without an explicit --model, price each session by the model recorded in its log.
-    if getattr(args, "model_explicit", False):
-        return get_model_profile(args.model), None
+def _price_session_for_args(args: argparse.Namespace, usage: SessionUsage) -> SessionPricing:
+    # Without an explicit --model, price each bucket by the model recorded in its log.
+    explicit = get_model_profile(args.model) if getattr(args, "model_explicit", False) else None
     fallback = "gpt-5-codex" if usage.agent == "codex" else "claude-4-sonnet"
-    return resolve_pricing_profile(usage.model, fallback=fallback)
-
-
-def _session_json_dict(
-    usage: SessionUsage, profile: ModelProfile, warning: str | None
-) -> dict[str, Any]:
-    data = usage.to_dict(profile)
-    data["pricing_warning"] = warning
-    return data
+    return price_session(
+        usage,
+        explicit=explicit,
+        resolve=lambda m: resolve_pricing_profile(m, fallback=fallback),
+    )
 
 
 def _cmd_trace_sessions(args: argparse.Namespace) -> int:
     cwd = os.getcwd()
+    cwd_path = Path(cwd)
     home = Path.home()
+    home_stop = {home, *home.parents}
     limit = 1 if args.latest else max(1, args.limit)
+
+    codex_index: list[tuple[float, Path, str | None]] | None = None
+    if args.agent in ("auto", "codex") and (home / ".codex" / "sessions").is_dir():
+        codex_index = build_codex_index(home)
+
     found: list[tuple[str, Path]] = []
+    matched_dir: Path | None = None
     # Sessions are keyed by the directory the agent started in; also match from a subdirectory
-    for base in (Path(cwd), *Path(cwd).parents):
-        found = find_sessions(str(base), home=home, agent=args.agent, limit=limit)
-        if found:
+    for base in (cwd_path, *cwd_path.parents):
+        if base != cwd_path and base in home_stop:
             break
+        found = find_sessions(
+            str(base), home=home, agent=args.agent, limit=limit, codex_index=codex_index
+        )
+        if found:
+            matched_dir = base
+            break
+        if (base / ".git").exists():
+            break
+
     if not found:
         where = "\n  ".join(searched_locations(cwd, home=home, agent=args.agent))
         print(f"error: no agent session logs found for {cwd}\nSearched:\n  {where}", file=sys.stderr)
@@ -487,35 +503,38 @@ def _cmd_trace_sessions(args: argparse.Namespace) -> int:
     except OSError as exc:
         print(f"error reading session log: {exc}", file=sys.stderr)
         return 2
-    resolved: list[tuple[SessionUsage, ModelProfile, str | None]] = []
-    for u in usages:
-        prof, warn = _session_profile(args, u)
-        resolved.append((u, prof, warn))
+
+    if matched_dir is not None and matched_dir != cwd_path:
+        print(f"note: using sessions started in {matched_dir}", file=sys.stderr)
+
+    priced: list[tuple[SessionUsage, SessionPricing]] = [
+        (u, _price_session_for_args(args, u)) for u in usages
+    ]
 
     if args.list:
-        for warning in dict.fromkeys(w for _, _, w in resolved if w):
+        for warning in dict.fromkeys(w for _, pricing in priced for w in pricing.warnings):
             print(warning, file=sys.stderr)
         if args.format == "json":
-            payload = {"sessions": [_session_json_dict(u, p, w) for u, p, w in resolved]}
+            payload = {"sessions": [u.to_dict_priced(p) for u, p in priced]}
             out = json.dumps(payload, indent=2, ensure_ascii=False)
         else:
-            out = render_session_list_text([(u, p) for u, p, _ in resolved])
+            out = render_session_list_text(priced)
         _emit_output(out, args.out)
         return 0
 
-    usage, profile, warning = resolved[0]
+    usage, pricing = priced[0]
     if usage.requests == 0:
         # No provider usage recorded: fall back to the prefix-cache simulation of the same log
         print(f"note: no usage records in {usage.path}; showing simulated cache analysis", file=sys.stderr)
         args.trace_path = usage.path
         args.latest = False
         return _cmd_trace(args)
-    if warning:
+    for warning in pricing.warnings:
         print(warning, file=sys.stderr)
     if args.format == "json":
-        out = json.dumps(_session_json_dict(usage, profile, warning), indent=2, ensure_ascii=False)
+        out = json.dumps(usage.to_dict_priced(pricing), indent=2, ensure_ascii=False)
     else:
-        out = render_session_text(usage, profile)
+        out = render_session_text(usage, pricing)
     _emit_output(out, args.out)
     return 0
 
@@ -594,7 +613,7 @@ def _cmd_badge(args: argparse.Namespace) -> int:
         )
     else:
         try:
-            report = scan_workspace(args.path, model_name=args.model)
+            report = scan_workspace(args.path, model_name=args.model, probe_mcp=bool(args.probe_mcp))
         except FileNotFoundError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2

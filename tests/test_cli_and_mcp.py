@@ -16,7 +16,8 @@ from unittest.mock import patch
 from tokflame.cli import main
 from tokflame.mcp_server import MCP_TOOLS, serve_stdio
 from tokflame.procs import ProcessInfo
-from tokflame.tokenizer import count_tokens
+from tokflame.scanner import analyze_workspace_files
+from tokflame.tokenizer import count_tokens, get_model_profile
 
 
 class CliAndMcpTests(unittest.TestCase):
@@ -180,6 +181,16 @@ class CliAndMcpTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("No MCP server processes", out.getvalue())
 
+    def test_badge_probe_mcp_is_passed_to_scan(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, patch("tokflame.cli.scan_workspace") as scan:
+            scan.return_value = analyze_workspace_files(
+                workspace_label="x",
+                files_map={"AGENTS.md": "# a\n"},
+                model=get_model_profile("claude-4-sonnet"),
+            )
+            self.assertEqual(main(["badge", tmp, "--probe-mcp", "--out", str(Path(tmp) / "b.svg")]), 0)
+            self.assertTrue(scan.call_args.kwargs["probe_mcp"])
+
     def test_badge_svg_and_shields_json(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             svg_out = Path(tmp) / "b.svg"
@@ -225,8 +236,9 @@ class CliAndMcpTests(unittest.TestCase):
             (log_dir / "s1.jsonl").write_text(json.dumps(rec) + "\n" + json.dumps(rec) + "\n",
                                               encoding="utf-8")
 
-            rc, out, _ = self._run_trace_sessions(home, sub, "--latest", "--format", "json")
+            rc, out, err = self._run_trace_sessions(home, sub, "--latest", "--format", "json")
             self.assertEqual(rc, 0)
+            self.assertIn("note: using sessions started in", err)
             data = json.loads(out)
             self.assertEqual((data["requests"], data["cache_hit_pct"]), (1, 90.0))
             self.assertEqual(data["pricing_profile"], "claude-4-sonnet")
@@ -245,6 +257,43 @@ class CliAndMcpTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertIn("simulated", err)
             self.assertIn("Prompt-Cache Autopsy", out)
+
+    def test_trace_sessions_walk_stops_at_home_and_git_root(self) -> None:
+        from tokflame.sessions import claude_project_key
+
+        rec = {
+            "type": "assistant",
+            "timestamp": "2026-12-10T00:00:00Z",
+            "message": {
+                "id": "m1",
+                "model": "claude-opus-5-5",
+                "usage": {"input_tokens": 100, "output_tokens": 10},
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            # (a) Session in home itself must not match from home/new-app.
+            home_logs = home / ".claude" / "projects" / claude_project_key(str(home))
+            home_logs.mkdir(parents=True)
+            (home_logs / "s_home.jsonl").write_text(json.dumps(rec) + "\n", encoding="utf-8")
+            new_app = home / "new-app"
+            new_app.mkdir()
+
+            rc, _, _ = self._run_trace_sessions(home, new_app, "--latest")
+            self.assertEqual(rc, 2)
+
+            # (b) Session in home/work must not match from home/work/repo/src across .git.
+            work = home / "work"
+            repo = work / "repo"
+            src = repo / "src"
+            src.mkdir(parents=True)
+            (repo / ".git").mkdir()
+            work_logs = home / ".claude" / "projects" / claude_project_key(str(work))
+            work_logs.mkdir(parents=True)
+            (work_logs / "s_work.jsonl").write_text(json.dumps(rec) + "\n", encoding="utf-8")
+
+            rc, _, _ = self._run_trace_sessions(home, src, "--latest")
+            self.assertEqual(rc, 2)
 
     def test_trace_latest_prices_known_and_unknown_models(self) -> None:
         from tokflame.sessions import claude_project_key
