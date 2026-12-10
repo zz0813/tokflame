@@ -57,7 +57,7 @@ jobs:
           python-version: "3.12"
       - name: Install tokflame
         run: python -m pip install .
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: leaderboard
           path: ${{ runner.temp }}/leaderboard
