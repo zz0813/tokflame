@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -194,6 +195,134 @@ class CliAndMcpTests(unittest.TestCase):
             data = json.loads(json_out.read_text(encoding="utf-8"))
             self.assertEqual(data["label"], "ctx")
             self.assertIn(" tok · ", data["message"])
+
+    def _run_trace_sessions(self, home: Path, cwd: Path, *argv: str) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with (
+            patch.object(Path, "home", return_value=home),
+            patch("tokflame.cli.os.getcwd", return_value=str(cwd)),
+            redirect_stdout(out),
+            redirect_stderr(err),
+        ):
+            rc = main(["trace", *argv])
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_trace_latest_and_list_use_real_usage(self) -> None:
+        from tokflame.sessions import claude_project_key
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            project = home / "work" / "proj"
+            sub = project / "src"
+            sub.mkdir(parents=True)
+            log_dir = home / ".claude" / "projects" / claude_project_key(str(project))
+            log_dir.mkdir(parents=True)
+            usage = {"input_tokens": 10, "cache_read_input_tokens": 900,
+                     "cache_creation_input_tokens": 90, "output_tokens": 5}
+            rec = {"type": "assistant", "timestamp": "2026-12-10T00:00:00Z",
+                   "message": {"id": "m1", "model": "claude-x", "usage": usage}}
+            (log_dir / "s1.jsonl").write_text(json.dumps(rec) + "\n" + json.dumps(rec) + "\n",
+                                              encoding="utf-8")
+
+            rc, out, _ = self._run_trace_sessions(home, sub, "--latest", "--format", "json")
+            self.assertEqual(rc, 0)
+            data = json.loads(out)
+            self.assertEqual((data["requests"], data["cache_hit_pct"]), (1, 90.0))
+            self.assertEqual(data["pricing_profile"], "claude-4-sonnet")
+
+            rc, out, _ = self._run_trace_sessions(home, project, "--list")
+            self.assertEqual(rc, 0)
+            self.assertIn("90.00%", out)
+
+            # A log with no usage records falls back to the simulated cache analysis
+            (log_dir / "s2.jsonl").write_text(
+                json.dumps({"type": "user", "message": {"role": "user", "content": "hi"}}) + "\n",
+                encoding="utf-8",
+            )
+            os.utime(log_dir / "s2.jsonl", (2_000_000_000, 2_000_000_000))
+            rc, out, err = self._run_trace_sessions(home, project, "--latest", "--no-color")
+            self.assertEqual(rc, 0)
+            self.assertIn("simulated", err)
+            self.assertIn("Prompt-Cache Autopsy", out)
+
+    def test_trace_latest_prices_known_and_unknown_models(self) -> None:
+        from tokflame.sessions import claude_project_key
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            project = home / "work" / "proj"
+            project.mkdir(parents=True)
+            log_dir = home / ".claude" / "projects" / claude_project_key(str(project))
+            log_dir.mkdir(parents=True)
+            usage = {
+                "input_tokens": 100,
+                "cache_read_input_tokens": 900,
+                "cache_creation_input_tokens": 0,
+                "output_tokens": 50,
+            }
+
+            known_rec = {
+                "type": "assistant",
+                "timestamp": "2026-12-10T01:00:00Z",
+                "message": {"id": "m1", "model": "claude-opus-5-5", "usage": usage},
+            }
+            known_log = log_dir / "known.jsonl"
+            known_log.write_text(json.dumps(known_rec) + "\n", encoding="utf-8")
+
+            rc, out, err = self._run_trace_sessions(home, project, "--latest", "--format", "json")
+            self.assertEqual(rc, 0)
+            data = json.loads(out)
+            self.assertEqual(data["pricing_profile"], "claude-opus-5-5")
+            self.assertIsNone(data["pricing_warning"])
+            self.assertEqual(err, "")
+
+            unknown_rec = {
+                "type": "assistant",
+                "timestamp": "2026-12-10T02:00:00Z",
+                "message": {"id": "m2", "model": "mystery-model", "usage": usage},
+            }
+            unknown_a = log_dir / "unknown_a.jsonl"
+            unknown_b = log_dir / "unknown_b.jsonl"
+            unknown_a.write_text(json.dumps(unknown_rec) + "\n", encoding="utf-8")
+            unknown_b.write_text(json.dumps(unknown_rec) + "\n", encoding="utf-8")
+            os.utime(known_log, (1_700_000_100, 1_700_000_100))
+            os.utime(unknown_a, (1_700_000_200, 1_700_000_200))
+            os.utime(unknown_b, (1_700_000_300, 1_700_000_300))
+
+            rc, out, err = self._run_trace_sessions(home, project, "--latest", "--format", "json")
+            self.assertEqual(rc, 0)
+            data = json.loads(out)
+            self.assertEqual(data["pricing_profile"], "claude-4-sonnet")
+            self.assertIsNotNone(data["pricing_warning"])
+            self.assertIn("mystery-model", data["pricing_warning"])
+            self.assertIn(data["pricing_warning"], err)
+
+            # Distinct warnings printed once for --list; each session JSON gets pricing_warning.
+            rc, out, err = self._run_trace_sessions(home, project, "--list", "--format", "json")
+            self.assertEqual(rc, 0)
+            sessions = json.loads(out)["sessions"]
+            self.assertEqual(len(sessions), 3)
+            self.assertEqual(err.count("mystery-model"), 1)
+            self.assertIsNotNone(sessions[0]["pricing_warning"])
+            self.assertIsNotNone(sessions[1]["pricing_warning"])
+            self.assertIsNone(sessions[2]["pricing_warning"])
+
+            # Explicit --model overrides without warning.
+            rc, out, err = self._run_trace_sessions(
+                home, project, "--latest", "--model", "claude-sonnet-5", "--format", "json"
+            )
+            self.assertEqual(rc, 0)
+            data = json.loads(out)
+            self.assertEqual(data["pricing_profile"], "claude-sonnet-5")
+            self.assertIsNone(data["pricing_warning"])
+            self.assertEqual(err, "")
+
+    def test_trace_latest_without_logs_explains_where_it_looked(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, _, err = self._run_trace_sessions(Path(tmp), Path(tmp), "--latest")
+        self.assertEqual(rc, 2)
+        self.assertIn("Searched:", err)
+        self.assertIn(".codex", err)
 
     def test_badge_missing_path_exits_2(self) -> None:
         with redirect_stderr(io.StringIO()):

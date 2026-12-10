@@ -5,7 +5,12 @@ from __future__ import annotations
 import unittest
 
 from tokflame.models import FlameNode
-from tokflame.tokenizer import count_tokens, get_model_profile
+from tokflame.tokenizer import (
+    MODEL_PROFILES,
+    count_tokens,
+    get_model_profile,
+    resolve_pricing_profile,
+)
 
 
 class TokenizerAndModelsTests(unittest.TestCase):
@@ -29,6 +34,92 @@ class TokenizerAndModelsTests(unittest.TestCase):
         self.assertEqual(gemini.name, "gemini-2.5-pro")
         with self.assertRaises(ValueError):
             get_model_profile("nonexistent-model-xyz")
+
+    def test_resolve_pricing_profile_exact_aliases_and_normalization(self) -> None:
+        profile, warn = resolve_pricing_profile("claude-opus-5-5", fallback="claude-4-sonnet")
+        self.assertEqual(profile.name, "claude-opus-5-5")
+        self.assertEqual(profile.uncached_input_usd_per_m, 4.00)
+        self.assertEqual(profile.cached_input_usd_per_m, 0.20)
+        self.assertEqual(profile.output_usd_per_m, 20.00)
+        self.assertIsNone(warn)
+
+        profile, warn = resolve_pricing_profile("claude-opus-4-7", fallback="claude-4-sonnet")
+        self.assertEqual(profile.name, "claude-opus-5")
+        self.assertIsNone(warn)
+
+        profile, warn = resolve_pricing_profile("claude-mythos-5-2", fallback="claude-4-sonnet")
+        self.assertEqual(profile.name, "claude-fable-5-2")
+        self.assertIsNone(warn)
+
+        profile, warn = resolve_pricing_profile(
+            "us.anthropic.claude-sonnet-5-5[1m]", fallback="claude-4-sonnet"
+        )
+        self.assertEqual(profile.name, "claude-sonnet-5-5")
+        self.assertIsNone(warn)
+
+        profile, warn = resolve_pricing_profile(
+            "claude-haiku-4-5-20251001", fallback="claude-4-sonnet"
+        )
+        self.assertEqual(profile.name, "claude-haiku-4-5")
+        self.assertIsNone(warn)
+
+        profile, warn = resolve_pricing_profile(
+            "google/gemini-4-hydrogen@20261101", fallback="claude-4-sonnet"
+        )
+        self.assertEqual(profile.name, "gemini-4-hydrogen")
+        self.assertEqual(profile.cached_input_usd_per_m, 0.075)
+        self.assertIsNone(warn)
+
+        profile, warn = resolve_pricing_profile("gpt-6.1-terra", fallback="gpt-5-codex")
+        self.assertEqual(profile.name, "gpt-6.1-terra")
+        self.assertEqual(profile.context_window, 0)
+        self.assertEqual(profile.uncached_input_usd_per_m, 1.00)
+        self.assertEqual(profile.cached_input_usd_per_m, 0.05)
+        self.assertEqual(profile.output_usd_per_m, 5.00)
+        self.assertIsNone(warn)
+
+        profile, warn = resolve_pricing_profile("openai/gpt-6.2-sol", fallback="gpt-5-codex")
+        self.assertEqual(profile.name, "gpt-6.2-sol")
+        self.assertIsNone(warn)
+
+    def test_resolve_pricing_profile_family_guess_unknown_and_empty(self) -> None:
+        profile, warn = resolve_pricing_profile("claude-opus-6", fallback="claude-4-sonnet")
+        self.assertEqual(profile.name, "claude-opus-5-5")
+        assert warn is not None
+        self.assertIn("claude-opus-6", warn)
+        self.assertIn("claude-opus-5-5", warn)
+
+        profile, warn = resolve_pricing_profile("gpt-7-astra", fallback="gpt-5-codex")
+        self.assertEqual(profile.name, "gpt-6.2-astra")
+        assert warn is not None
+        self.assertIn("gpt-7-astra", warn)
+
+        profile, warn = resolve_pricing_profile("mystery-model", fallback="claude-4-sonnet")
+        self.assertEqual(profile.name, "claude-4-sonnet")
+        assert warn is not None
+        self.assertIn("mystery-model", warn)
+        self.assertIn("claude-4-sonnet", warn)
+
+        profile, warn = resolve_pricing_profile("", fallback="gpt-5-codex")
+        self.assertEqual(profile.name, "gpt-5-codex")
+        self.assertEqual(warn, "pricing: model not recorded in the log, using gpt-5-codex rates")
+
+        profile, warn = resolve_pricing_profile("   ", fallback="claude-4-sonnet")
+        self.assertEqual(profile.name, "claude-4-sonnet")
+        self.assertEqual(
+            warn, "pricing: model not recorded in the log, using claude-4-sonnet rates"
+        )
+
+    def test_price_only_profiles_excluded_from_model_profiles(self) -> None:
+        for name in (
+            "gpt-6.2-astra",
+            "gpt-6.2-sol",
+            "gpt-6-astra",
+            "gpt-6.1-sol",
+            "gpt-6.1-terra",
+            "gpt-6-luna",
+        ):
+            self.assertNotIn(name, MODEL_PROFILES)
 
     def test_flame_node_aggregation_and_sorting(self) -> None:
         child_small = FlameNode(name="small", kind="section", self_tokens=40, lazy_tokens=10)

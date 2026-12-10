@@ -9,6 +9,7 @@ import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from tokflame import __version__
 from tokflame.badge import (
@@ -22,7 +23,7 @@ from tokflame.cache_sim import analyze_trace_file, analyze_trace_lines
 from tokflame.diffing import diff_snapshot_files
 from tokflame.fixtures import build_demo_trace_lines, build_demo_workspace_files
 from tokflame.mcp_server import serve_stdio
-from tokflame.models import ScanReport, Severity, TraceReport
+from tokflame.models import ModelProfile, ScanReport, Severity, TraceReport
 from tokflame.procs import group_mcp_processes, list_processes
 from tokflame.render import (
     render_diff_markdown,
@@ -36,7 +37,20 @@ from tokflame.render import (
     render_trace_text,
 )
 from tokflame.scanner import analyze_workspace_files, scan_workspace
-from tokflame.tokenizer import DEFAULT_MODEL, MODEL_PROFILES, get_model_profile
+from tokflame.sessions import (
+    SessionUsage,
+    find_sessions,
+    load_session,
+    render_session_list_text,
+    render_session_text,
+    searched_locations,
+)
+from tokflame.tokenizer import (
+    DEFAULT_MODEL,
+    MODEL_PROFILES,
+    get_model_profile,
+    resolve_pricing_profile,
+)
 
 _SUBCOMMANDS = frozenset({"demo", "scan", "trace", "check", "diff", "mcp", "mcp-ps", "badge"})
 
@@ -123,6 +137,16 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_trace.add_argument("trace_path", nargs="?", help="Path to session JSONL transcript.")
     p_trace.add_argument("--demo", action="store_true", help="Analyze built-in 8-turn demo trace.")
+    p_trace.add_argument(
+        "--latest",
+        action="store_true",
+        help="Real usage of the newest Claude Code / Codex session for the current directory.",
+    )
+    p_trace.add_argument(
+        "--list", action="store_true", help="Real usage of recent sessions for this directory."
+    )
+    p_trace.add_argument("-n", "--limit", type=int, default=10, help="Sessions for --list (default: 10).")
+    p_trace.add_argument("--agent", default="auto", choices=["auto", "claude-code", "codex"])
     p_trace.add_argument("--model", default=argparse.SUPPRESS, choices=sorted(MODEL_PROFILES))
     p_trace.add_argument("--format", default="text", choices=["text", "json"])
     p_trace.add_argument("--out", metavar="FILE", help="Write report output to file.")
@@ -217,6 +241,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = _build_parser()
     args = parser.parse_args(raw_args)
+    args.model_explicit = any(t == "--model" or t.startswith("--model=") for t in raw_args)
 
     if args.command == "mcp":
         return serve_stdio()
@@ -371,6 +396,8 @@ def _cmd_scan(args: argparse.Namespace) -> int:
 
 
 def _cmd_trace(args: argparse.Namespace) -> int:
+    if args.latest or args.list:
+        return _cmd_trace_sessions(args)
     color = _should_use_color(bool(args.no_color))
     if args.demo or args.trace_path in {None, "demo"}:
         if not args.demo and args.trace_path is None:
@@ -405,6 +432,76 @@ def _cmd_trace(args: argparse.Namespace) -> int:
         trace=report,
     ):
         print(note, file=sys.stderr)
+    return 0
+
+
+def _session_profile(
+    args: argparse.Namespace, usage: SessionUsage
+) -> tuple[ModelProfile, str | None]:
+    # Without an explicit --model, price each session by the model recorded in its log.
+    if getattr(args, "model_explicit", False):
+        return get_model_profile(args.model), None
+    fallback = "gpt-5-codex" if usage.agent == "codex" else "claude-4-sonnet"
+    return resolve_pricing_profile(usage.model, fallback=fallback)
+
+
+def _session_json_dict(
+    usage: SessionUsage, profile: ModelProfile, warning: str | None
+) -> dict[str, Any]:
+    data = usage.to_dict(profile)
+    data["pricing_warning"] = warning
+    return data
+
+
+def _cmd_trace_sessions(args: argparse.Namespace) -> int:
+    cwd = os.getcwd()
+    home = Path.home()
+    limit = 1 if args.latest else max(1, args.limit)
+    found: list[tuple[str, Path]] = []
+    # Sessions are keyed by the directory the agent started in; also match from a subdirectory
+    for base in (Path(cwd), *Path(cwd).parents):
+        found = find_sessions(str(base), home=home, agent=args.agent, limit=limit)
+        if found:
+            break
+    if not found:
+        where = "\n  ".join(searched_locations(cwd, home=home, agent=args.agent))
+        print(f"error: no agent session logs found for {cwd}\nSearched:\n  {where}", file=sys.stderr)
+        return 2
+    try:
+        usages = [load_session(agent, path) for agent, path in found]
+    except OSError as exc:
+        print(f"error reading session log: {exc}", file=sys.stderr)
+        return 2
+    resolved: list[tuple[SessionUsage, ModelProfile, str | None]] = []
+    for u in usages:
+        prof, warn = _session_profile(args, u)
+        resolved.append((u, prof, warn))
+
+    if args.list:
+        for warning in dict.fromkeys(w for _, _, w in resolved if w):
+            print(warning, file=sys.stderr)
+        if args.format == "json":
+            payload = {"sessions": [_session_json_dict(u, p, w) for u, p, w in resolved]}
+            out = json.dumps(payload, indent=2, ensure_ascii=False)
+        else:
+            out = render_session_list_text([(u, p) for u, p, _ in resolved])
+        _emit_output(out, args.out)
+        return 0
+
+    usage, profile, warning = resolved[0]
+    if usage.requests == 0:
+        # No provider usage recorded: fall back to the prefix-cache simulation of the same log
+        print(f"note: no usage records in {usage.path}; showing simulated cache analysis", file=sys.stderr)
+        args.trace_path = usage.path
+        args.latest = False
+        return _cmd_trace(args)
+    if warning:
+        print(warning, file=sys.stderr)
+    if args.format == "json":
+        out = json.dumps(_session_json_dict(usage, profile, warning), indent=2, ensure_ascii=False)
+    else:
+        out = render_session_text(usage, profile)
+    _emit_output(out, args.out)
     return 0
 
 

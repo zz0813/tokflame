@@ -40,7 +40,173 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         chars_per_token_prose=4.05,
         chars_per_token_code=3.35,
     ),
+    "claude-fable-5-2": ModelProfile(
+        name="claude-fable-5-2",
+        context_window=1_000_000,
+        uncached_input_usd_per_m=8.00,
+        cached_input_usd_per_m=0.20,
+        output_usd_per_m=40.00,
+    ),
+    "claude-fable-5-1": ModelProfile(
+        name="claude-fable-5-1",
+        context_window=1_000_000,
+        uncached_input_usd_per_m=10.00,
+        cached_input_usd_per_m=0.25,
+        output_usd_per_m=50.00,
+    ),
+    "claude-fable-5": ModelProfile(
+        name="claude-fable-5",
+        context_window=1_000_000,
+        uncached_input_usd_per_m=10.00,
+        cached_input_usd_per_m=1.00,
+        output_usd_per_m=50.00,
+    ),
+    "claude-opus-5-5": ModelProfile(
+        name="claude-opus-5-5",
+        context_window=1_000_000,
+        uncached_input_usd_per_m=4.00,
+        cached_input_usd_per_m=0.20,
+        output_usd_per_m=20.00,
+    ),
+    "claude-opus-5": ModelProfile(
+        name="claude-opus-5",
+        context_window=1_000_000,
+        uncached_input_usd_per_m=5.00,
+        cached_input_usd_per_m=0.50,
+        output_usd_per_m=25.00,
+    ),
+    "claude-sonnet-5-5": ModelProfile(
+        name="claude-sonnet-5-5",
+        context_window=1_000_000,
+        uncached_input_usd_per_m=2.00,
+        cached_input_usd_per_m=0.10,
+        output_usd_per_m=10.00,
+    ),
+    "claude-sonnet-5": ModelProfile(
+        name="claude-sonnet-5",
+        context_window=1_000_000,
+        uncached_input_usd_per_m=2.00,
+        cached_input_usd_per_m=0.20,
+        output_usd_per_m=10.00,
+    ),
+    "claude-sonnet-4-6": ModelProfile(
+        name="claude-sonnet-4-6",
+        context_window=1_000_000,
+        uncached_input_usd_per_m=3.00,
+        cached_input_usd_per_m=0.30,
+        output_usd_per_m=15.00,
+    ),
+    # shortcut: uses the <=100K-prompt rate card; split per request if long prompts matter
+    "claude-haiku-5-5": ModelProfile(
+        name="claude-haiku-5-5",
+        context_window=1_000_000,
+        uncached_input_usd_per_m=0.10,
+        cached_input_usd_per_m=0.01,
+        output_usd_per_m=0.50,
+    ),
+    "claude-haiku-4-5": ModelProfile(
+        name="claude-haiku-4-5",
+        context_window=200_000,
+        uncached_input_usd_per_m=1.00,
+        cached_input_usd_per_m=0.10,
+        output_usd_per_m=5.00,
+    ),
+    "gemini-4-carbon": ModelProfile(
+        name="gemini-4-carbon",
+        context_window=1_000_000,
+        uncached_input_usd_per_m=4.00,
+        cached_input_usd_per_m=0.20,
+        output_usd_per_m=20.00,
+    ),
+    "gemini-4-neon": ModelProfile(
+        name="gemini-4-neon",
+        context_window=1_000_000,
+        uncached_input_usd_per_m=3.00,
+        cached_input_usd_per_m=0.15,
+        output_usd_per_m=15.00,
+    ),
+    "gemini-4-hydrogen": ModelProfile(
+        name="gemini-4-hydrogen",
+        context_window=1_000_000,
+        uncached_input_usd_per_m=1.50,
+        cached_input_usd_per_m=0.075,
+        output_usd_per_m=7.50,
+    ),
 }
+
+# shortcut: context window not published on the pricing page;
+# price-only, add to MODEL_PROFILES once known
+_PRICE_ONLY_PROFILES: dict[str, ModelProfile] = {
+    "gpt-6.2-astra": ModelProfile(
+        name="gpt-6.2-astra",
+        context_window=0,
+        uncached_input_usd_per_m=8.00,
+        cached_input_usd_per_m=0.40,
+        output_usd_per_m=40.00,
+    ),
+    "gpt-6.2-sol": ModelProfile(
+        name="gpt-6.2-sol",
+        context_window=0,
+        uncached_input_usd_per_m=2.00,
+        cached_input_usd_per_m=0.10,
+        output_usd_per_m=10.00,
+    ),
+    "gpt-6-astra": ModelProfile(
+        name="gpt-6-astra",
+        context_window=0,
+        uncached_input_usd_per_m=10.00,
+        cached_input_usd_per_m=1.00,
+        output_usd_per_m=50.00,
+    ),
+    "gpt-6.1-sol": ModelProfile(
+        name="gpt-6.1-sol",
+        context_window=0,
+        uncached_input_usd_per_m=2.00,
+        cached_input_usd_per_m=0.10,
+        output_usd_per_m=10.00,
+    ),
+    "gpt-6.1-terra": ModelProfile(
+        name="gpt-6.1-terra",
+        context_window=0,
+        uncached_input_usd_per_m=1.00,
+        cached_input_usd_per_m=0.05,
+        output_usd_per_m=5.00,
+    ),
+    "gpt-6-luna": ModelProfile(
+        name="gpt-6-luna",
+        context_window=0,
+        uncached_input_usd_per_m=0.10,
+        cached_input_usd_per_m=0.01,
+        output_usd_per_m=0.50,
+    ),
+}
+
+_PRICING_ID_ALIASES: dict[str, str] = {
+    "claude-mythos-5-2": "claude-fable-5-2",
+    "claude-mythos-5-1": "claude-fable-5-1",
+    "claude-mythos-5": "claude-fable-5",
+    "claude-opus-4-8": "claude-opus-5",
+    "claude-opus-4-7": "claude-opus-5",
+    "claude-opus-4-6": "claude-opus-5",
+}
+
+_FAMILY_DEFAULTS: tuple[tuple[str, str], ...] = (
+    ("fable", "claude-fable-5-2"),
+    ("mythos", "claude-fable-5-2"),
+    ("opus", "claude-opus-5-5"),
+    ("sonnet", "claude-sonnet-5-5"),
+    ("haiku", "claude-haiku-5-5"),
+    ("astra", "gpt-6.2-astra"),
+    ("sol", "gpt-6.2-sol"),
+    ("terra", "gpt-6.1-terra"),
+    ("luna", "gpt-6-luna"),
+    ("gemini", "gemini-4-neon"),
+)
+
+_BRACKET_SUFFIX_RE = re.compile(r"\[[^\]]*\]$")
+_VENDOR_PREFIX_RE = re.compile(r"^(?:(?:.*\.)?anthropic\.|(?:openai|google|anthropic)/)")
+_DATE_SUFFIX_RE = re.compile(r"[-@]\d{8}$")
+_FAMILY_SPLIT_RE = re.compile(r"[-._]")
 
 DEFAULT_MODEL = "claude-4-sonnet"
 
@@ -74,6 +240,46 @@ def get_model_profile(name: str) -> ModelProfile:
         return MODEL_PROFILES[aliases[key]]
     valid = ", ".join(sorted(MODEL_PROFILES))
     raise ValueError(f"Unknown model profile '{name}'. Choose from: {valid}")
+
+
+def _lookup_pricing_profile(name: str) -> ModelProfile | None:
+    return MODEL_PROFILES.get(name) or _PRICE_ONLY_PROFILES.get(name)
+
+
+def resolve_pricing_profile(model_id: str, *, fallback: str) -> tuple[ModelProfile, str | None]:
+    """Profile for a model id as recorded in an agent log, plus a warning when it is a guess."""
+    raw = model_id.strip()
+    if not raw:
+        profile = get_model_profile(fallback)
+        return profile, f"pricing: model not recorded in the log, using {profile.name} rates"
+
+    key = raw.lower()
+    key = _BRACKET_SUFFIX_RE.sub("", key)
+    key = _VENDOR_PREFIX_RE.sub("", key)
+    key = _DATE_SUFFIX_RE.sub("", key)
+
+    exact = _lookup_pricing_profile(key)
+    if exact is not None:
+        return exact, None
+
+    alias_target = _PRICING_ID_ALIASES.get(key)
+    if alias_target is not None:
+        aliased = _lookup_pricing_profile(alias_target)
+        if aliased is not None:
+            return aliased, None
+
+    tokens = set(_FAMILY_SPLIT_RE.split(key))
+    for family_token, target_name in _FAMILY_DEFAULTS:
+        if family_token in tokens:
+            guessed = _lookup_pricing_profile(target_name)
+            if guessed is not None:
+                return (
+                    guessed,
+                    f"pricing: unknown model {model_id!r}, using {guessed.name} rates",
+                )
+
+    profile = get_model_profile(fallback)
+    return profile, f"pricing: unknown model {model_id!r}, using {profile.name} rates"
 
 
 def _load_optional_tiktoken() -> Any:

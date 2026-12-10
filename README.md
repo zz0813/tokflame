@@ -61,6 +61,10 @@ uvx tokflame scan . --model gpt-5-codex
 ### 2. Pinpoint Multi-Turn Prompt-Cache Busts on Session JSONL Logs
 
 ```bash
+# Real cache hit rate & cost of your newest Claude Code / Codex session in this directory
+uvx tokflame trace --latest
+uvx tokflame trace --list -n 10        # recent sessions: requests, prompt tokens, hit %, cost
+
 # Try the built-in 8-turn cache-invalidation autopsy first
 uvx tokflame trace --demo
 

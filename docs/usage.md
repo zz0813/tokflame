@@ -58,6 +58,16 @@ tokflame trace --demo
 tokflame trace path/to/session.jsonl --model gpt-5-codex --html trace-report.html
 ```
 
+### Real usage of your own sessions (`--latest` / `--list`)
+
+```bash
+tokflame trace --latest                      # newest session for the current directory
+tokflame trace --list -n 20                  # table of recent sessions
+tokflame trace --list --agent codex --format json
+```
+
+`--latest` and `--list` find logs by the current directory: Claude Code in `~/.claude/projects/<cwd with non-alphanumerics as ->/*.jsonl` (subagent transcripts merged), Codex in `~/.codex/sessions/**/rollout-*.jsonl` whose recorded `cwd` matches. They read only the provider usage numbers (`cache_read_input_tokens`, `cached_input_tokens`, ...), so the hit rate is measured, not simulated; message text is never printed or stored. Cost uses the price of the model id recorded in the log (Claude, OpenAI and Gemini current models; 1-hour cache writes billed at 2x); an unknown id is priced by its family or the vendor default, with a `pricing:` warning. `--model` overrides it. If a log has no usage records, `--latest` falls back to the simulated analysis.
+
 Supported JSONL transcript layouts:
 1. **Request-Snapshot JSONL:** Each line contains `{"system": "...", "tools": [...], "messages": [...]}` or `{"label": "...", "segments": [{"kind": "system", "name": "...", "content": "..."}]}`.
 2. **Incremental Agent Event JSONL:** Append-only event streams with `{"type": "system"|"tools"|"user"|"tool_result"|"assistant", "content": "..."}`.
