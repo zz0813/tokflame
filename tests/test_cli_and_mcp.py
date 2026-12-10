@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -323,6 +324,16 @@ class CliAndMcpTests(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("Searched:", err)
         self.assertIn(".codex", err)
+
+    def test_probe_json_against_own_server_and_usage_error(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["probe", "--format", "json", "--", sys.executable, "-m", "tokflame", "mcp"])
+        self.assertEqual(rc, 0)
+        data = json.loads(out.getvalue())
+        self.assertEqual((data["ok"], data["tool_count"]), (True, len(MCP_TOOLS)))
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["probe"]), 2)
 
     def test_badge_missing_path_exits_2(self) -> None:
         with redirect_stderr(io.StringIO()):

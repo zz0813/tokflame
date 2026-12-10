@@ -1,0 +1,154 @@
+{
+  "_comment": "Measured only on GitHub-hosted runners by .github/workflows/leaderboard.yml. Versions are pinned; bump them by PR. Placeholder env values are not secrets: only initialize + tools/list are sent, no tool is called.",
+  "servers": [
+    {
+      "name": "filesystem",
+      "package": "@modelcontextprotocol/server-filesystem",
+      "version": "2.4.2",
+      "ecosystem": "npm",
+      "command": ["npx", "-y", "@modelcontextprotocol/server-filesystem@2.4.2", "/tmp"],
+      "env": {},
+      "notes": ""
+    },
+    {
+      "name": "memory",
+      "package": "@modelcontextprotocol/server-memory",
+      "version": "2.2.3",
+      "ecosystem": "npm",
+      "command": ["npx", "-y", "@modelcontextprotocol/server-memory@2.2.3"],
+      "env": {},
+      "notes": ""
+    },
+    {
+      "name": "sequential-thinking",
+      "package": "@modelcontextprotocol/server-sequential-thinking",
+      "version": "2.2.1",
+      "ecosystem": "npm",
+      "command": ["npx", "-y", "@modelcontextprotocol/server-sequential-thinking@2.2.1"],
+      "env": {},
+      "notes": ""
+    },
+    {
+      "name": "everything",
+      "package": "@modelcontextprotocol/server-everything",
+      "version": "2.4.1",
+      "ecosystem": "npm",
+      "command": ["npx", "-y", "@modelcontextprotocol/server-everything@2.4.1", "stdio"],
+      "env": {},
+      "notes": "MCP reference test server (exercises every protocol feature)"
+    },
+    {
+      "name": "playwright",
+      "package": "@playwright/mcp",
+      "version": "0.0.86",
+      "ecosystem": "npm",
+      "command": ["npx", "-y", "@playwright/mcp@0.0.86", "--headless"],
+      "env": {},
+      "notes": ""
+    },
+    {
+      "name": "chrome-devtools",
+      "package": "chrome-devtools-mcp",
+      "version": "1.16.0",
+      "ecosystem": "npm",
+      "command": ["npx", "-y", "chrome-devtools-mcp@1.16.0"],
+      "env": {},
+      "notes": ""
+    },
+    {
+      "name": "context7",
+      "package": "@upstash/context7-mcp",
+      "version": "4.9.8",
+      "ecosystem": "npm",
+      "command": ["npx", "-y", "@upstash/context7-mcp@4.9.8"],
+      "env": {},
+      "notes": ""
+    },
+    {
+      "name": "firecrawl",
+      "package": "firecrawl-mcp",
+      "version": "3.43.0",
+      "ecosystem": "npm",
+      "command": ["npx", "-y", "firecrawl-mcp@3.43.0"],
+      "env": {"FIRECRAWL_API_KEY": "fc-placeholder-not-a-secret"},
+      "notes": "placeholder API key; tools/list only"
+    },
+    {
+      "name": "notion",
+      "package": "@notionhq/notion-mcp-server",
+      "version": "2.6.1",
+      "ecosystem": "npm",
+      "command": ["npx", "-y", "@notionhq/notion-mcp-server@2.6.1"],
+      "env": {},
+      "notes": ""
+    },
+    {
+      "name": "supabase",
+      "package": "@supabase/mcp-server-supabase",
+      "version": "0.21.0",
+      "ecosystem": "npm",
+      "command": ["npx", "-y", "@supabase/mcp-server-supabase@0.21.0", "--read-only"],
+      "env": {"SUPABASE_ACCESS_TOKEN": "placeholder-not-a-secret"},
+      "notes": "placeholder token; tools/list only"
+    },
+    {
+      "name": "tavily",
+      "package": "tavily-mcp",
+      "version": "0.2.22",
+      "ecosystem": "npm",
+      "command": ["npx", "-y", "tavily-mcp@0.2.22"],
+      "env": {"TAVILY_API_KEY": "tvly-placeholder-not-a-secret"},
+      "notes": "placeholder API key; tools/list only"
+    },
+    {
+      "name": "fetch",
+      "package": "mcp-server-fetch",
+      "version": "2026.12.5",
+      "ecosystem": "pypi",
+      "command": ["uvx", "--from", "mcp-server-fetch==2026.12.5", "mcp-server-fetch"],
+      "env": {},
+      "notes": ""
+    },
+    {
+      "name": "git",
+      "package": "mcp-server-git",
+      "version": "2026.12.5",
+      "ecosystem": "pypi",
+      "command": ["uvx", "--from", "mcp-server-git==2026.12.5", "mcp-server-git"],
+      "env": {},
+      "notes": ""
+    },
+    {
+      "name": "time",
+      "package": "mcp-server-time",
+      "version": "2026.12.5",
+      "ecosystem": "pypi",
+      "command": ["uvx", "--from", "mcp-server-time==2026.12.5", "mcp-server-time"],
+      "env": {},
+      "notes": ""
+    },
+    {
+      "name": "aws-documentation",
+      "package": "awslabs.aws-documentation-mcp-server",
+      "version": "1.2.8",
+      "ecosystem": "pypi",
+      "command": [
+        "uvx",
+        "--from",
+        "awslabs.aws-documentation-mcp-server==1.2.8",
+        "awslabs.aws-documentation-mcp-server"
+      ],
+      "env": {},
+      "notes": ""
+    },
+    {
+      "name": "tokflame",
+      "package": "tokflame",
+      "version": "checkout",
+      "ecosystem": "local",
+      "command": ["python", "-m", "tokflame", "mcp"],
+      "env": {},
+      "notes": "reference row: this repository's own server, measured from the checkout"
+    }
+  ]
+}

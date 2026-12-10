@@ -24,6 +24,7 @@ from tokflame.diffing import diff_snapshot_files
 from tokflame.fixtures import build_demo_trace_lines, build_demo_workspace_files
 from tokflame.mcp_server import serve_stdio
 from tokflame.models import ModelProfile, ScanReport, Severity, TraceReport
+from tokflame.probe import probe_server, render_probe_text
 from tokflame.procs import group_mcp_processes, list_processes
 from tokflame.render import (
     render_diff_markdown,
@@ -52,7 +53,7 @@ from tokflame.tokenizer import (
     resolve_pricing_profile,
 )
 
-_SUBCOMMANDS = frozenset({"demo", "scan", "trace", "check", "diff", "mcp", "mcp-ps", "badge"})
+_SUBCOMMANDS = frozenset({"demo", "scan", "trace", "check", "diff", "mcp", "mcp-ps", "badge", "probe"})
 
 
 def _configure_utf8_stdio() -> None:
@@ -215,6 +216,17 @@ def _build_parser() -> argparse.ArgumentParser:
     p_badge.add_argument("--format", default="svg", choices=["svg", "shields-json"])
     p_badge.add_argument("--out", metavar="FILE", help="Write badge to file (default: stdout).")
 
+    # tokflame probe -- <cmd...>
+    p_probe = sub.add_parser(
+        "probe",
+        help="Start one stdio MCP server, read tools/list, report schema tokens and findings.",
+    )
+    p_probe.add_argument("--name", help="Server label (default: derived from the command).")
+    p_probe.add_argument("--timeout", type=float, default=30.0, help="Seconds (default: 30).")
+    p_probe.add_argument("--model", default=argparse.SUPPRESS, choices=sorted(MODEL_PROFILES))
+    p_probe.add_argument("--format", default="text", choices=["text", "json"])
+    p_probe.add_argument("server_cmd", nargs=argparse.REMAINDER, help="-- <command> [args...]")
+
     # tokflame mcp-ps (local runtime cost of MCP servers across agent sessions)
     p_ps = sub.add_parser(
         "mcp-ps",
@@ -266,6 +278,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "badge":
         return _cmd_badge(args)
+
+    if args.command == "probe":
+        return _cmd_probe(args)
 
     # Top-level `tokflame --demo`
     if getattr(args, "demo", False):
@@ -589,6 +604,24 @@ def _cmd_badge(args: argparse.Namespace) -> int:
     else:
         out = render_badge_svg(args.label, message, badge_color(report.score))
     _emit_output(out, args.out)
+    return 0
+
+
+def _cmd_probe(args: argparse.Namespace) -> int:
+    cmd = list(args.server_cmd)
+    if cmd and cmd[0] == "--":
+        cmd = cmd[1:]
+    if not cmd:
+        print("error: give the server command after --, e.g. tokflame probe -- npx -y <pkg>", file=sys.stderr)
+        return 2
+    result = probe_server(cmd, name=args.name, model_name=args.model, timeout_sec=args.timeout)
+    if args.format == "json":
+        print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+    else:
+        print(render_probe_text(result))
+    if not result.ok:
+        print(f"error: probe failed: {result.error}", file=sys.stderr)
+        return 2
     return 0
 
 

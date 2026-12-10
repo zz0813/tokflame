@@ -111,7 +111,16 @@ uvx tokflame mcp-ps --format json
 
 Servers running in two or more sessions are listed as candidates to run once as a shared HTTP server, or to enable only in the projects that need them. `mcp-ps` only reads the local process list; it changes nothing and is not part of the CI gate.
 
-### 6. Show Your Context Budget in Your README (`tokflame badge`)
+### 6. Measure One MCP Server Before You Install It (`tokflame probe`)
+
+```bash
+uvx tokflame probe -- npx -y @modelcontextprotocol/server-memory@2.2.3
+uvx tokflame probe --format json -- uvx mcp-server-time
+```
+
+Starts the server, sends only `initialize` + `tools/list` (no tool is called), and reports the eager schema tokens, the heaviest tools, and schema findings (TF001 size, TF004 unbounded output, TF006 hidden Unicode / tool poisoning). See how popular servers compare on the [MCP schema leaderboard](docs/leaderboard.md), measured weekly on isolated GitHub runners with pinned versions.
+
+### 7. Show Your Context Budget in Your README (`tokflame badge`)
 
 ![context badge example](docs/badge-example.svg)
 

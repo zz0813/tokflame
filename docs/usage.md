@@ -162,3 +162,12 @@ tokflame badge . --label "agent context" --model gpt-5-codex          # custom l
 ```
 
 The message is `<cold-start tokens> tok · <grade>`; the color follows the health score (green ≥ 85, yellow ≥ 65, red below). The SVG is self-contained (no fonts or URLs to fetch). In CI, set the Action input `badge-output` to write it on every run.
+
+## 8. Probing One MCP Server (`tokflame probe`)
+
+```bash
+tokflame probe -- npx -y @modelcontextprotocol/server-filesystem@2.4.2 /tmp
+tokflame probe --name fs --timeout 60 --format json -- npx -y @modelcontextprotocol/server-filesystem@2.4.2 /tmp
+```
+
+`probe` starts the command as a stdio MCP server, sends `initialize` and `tools/list` (following `nextCursor` pages), never calls a tool, and stops the process. The schema is scored exactly like `tokflame scan --probe-mcp`. Exit code 2 means the server did not answer `tools/list` in time. Running a server runs its code: probe only packages you would install anyway, or use the [leaderboard](leaderboard.md), which measures popular servers on isolated GitHub runners (`scripts/leaderboard/servers.json`, `.github/workflows/leaderboard.yml`).
