@@ -78,11 +78,11 @@ def validate_entry(entry: dict[str, Any]) -> str | None:
         return "missing or invalid 'command' (expected non-empty list of strings)"
 
     env = entry.get("env")
-    if env is not None:
-        if not isinstance(env, dict) or not all(
-            isinstance(k, str) and isinstance(v, str) for k, v in env.items()
-        ):
-            return "invalid 'env' (expected object mapping strings to strings)"
+    if env is not None and (
+        not isinstance(env, dict)
+        or not all(isinstance(k, str) and isinstance(v, str) for k, v in env.items())
+    ):
+        return "invalid 'env' (expected object mapping strings to strings)"
 
     ecosystem = str(entry["ecosystem"])
     if ecosystem not in _VALID_ECOSYSTEMS:
@@ -99,12 +99,10 @@ def validate_entry(entry: dict[str, Any]) -> str | None:
         expected = ["uvx", "--from", f"{package}=={version}"]
         if cmd[:3] != expected:
             return f"pypi command must start with {expected!r}"
-    elif ecosystem == "local":
-        if package != "tokflame" or cmd[1:3] != ["-m", "tokflame"]:
-            return (
-                "local entry must use package 'tokflame' with command "
-                "[<python>, '-m', 'tokflame', ...]"
-            )
+    elif ecosystem == "local" and (package != "tokflame" or cmd[1:3] != ["-m", "tokflame"]):
+        return (
+            "local entry must use package 'tokflame' with command [<python>, '-m', 'tokflame', ...]"
+        )
 
     return None
 
@@ -188,9 +186,7 @@ def _validate_server_row(
                 if "tokens" in tool and not _is_bounded_int(
                     tool["tokens"], max_val=_MAX_TOKEN_METRIC
                 ):
-                    errors.append(
-                        f"{t_prefix}.tokens: expected integer in 0..{_MAX_TOKEN_METRIC}"
-                    )
+                    errors.append(f"{t_prefix}.tokens: expected integer in 0..{_MAX_TOKEN_METRIC}")
 
     if "findings" in row:
         findings = row["findings"]
@@ -409,9 +405,7 @@ def render_markdown(data: dict[str, Any]) -> str:
             )
         else:
             status_cell = _md_error_cell(row.get("error") or "failed")
-            lines.append(
-                f"| — | {name_cell} | {pkg_cell} | — | — | — | — | — | {status_cell} |"
-            )
+            lines.append(f"| — | {name_cell} | {pkg_cell} | — | — | — | — | — | {status_cell} |")
 
     lines.extend(
         [

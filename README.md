@@ -24,11 +24,9 @@ Works out of the box with **OpenAI Codex CLI** · **Claude Code** · **Cursor** 
 uvx tokflame --demo
 ```
 
+> **Before the first PyPI release:** install from GitHub with `uvx --from git+https://github.com/zz0813/tokflame tokflame --demo`.
+
 *(Also works via `pipx run tokflame --demo`, `pip install tokflame && tokflame --demo`, or `docker run --rm ghcr.io/zz0813/tokflame --demo`.)*
-
-![tokflame terminal & HTML flamegraph demo](docs/demo.gif)
-
-> **Maintainer note on `docs/demo.gif`:** `docs/demo.gif` is a placeholder path for a 12-second terminal + browser zoom screencast recorded with [VHS](https://github.com/charmbracelet/vhs) or ScreenStudio prior to tagging `v0.1.0` (`tokflame --demo --html flame.html` → click-to-zoom on `mcp:enterprise-cloud-suite`). Meanwhile, an actual vector flamegraph generated directly by `tokflame --demo --svg docs/flamegraph-preview.svg` is bundled below:
 
 ![tokflame generated SVG flamegraph preview](docs/flamegraph-preview.svg)
 
