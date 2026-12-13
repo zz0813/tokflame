@@ -258,7 +258,22 @@ _SYMBOL_TOKENS = 1.0  # each non-ASCII symbol or emoji
 _PREFIX_TOKENS = 1.0  # an ASCII mark glued to a word that rarely merges with it ("`name")
 # Marks that o200k_base commonly merges into the following word: " the", "_name", ".get", "(self"
 _MERGING_PREFIXES = frozenset(" _.(\"'/-@$#[<{:,\t")
-_HAN_TOKENS = 0.88  # per Chinese character
+_HAN_TOKENS = 0.88  # per Chinese character (Traditional Chinese, kanji)
+_HAN_TOKENS_SIMPLIFIED = 0.62  # per character in Simplified Chinese text
+# Common characters written differently in Simplified and Traditional Chinese, used to tell
+# which one a text is in (o200k_base encodes Simplified Chinese much more compactly).
+_SIMPLIFIED_MARKERS = frozenset(
+    "们这个为说时会对发来过实现问题应该务错误码调转换间据决赖内给还没开关样种从网页数库设计书长"
+    "车门东边让认识请记读写语论议进运动单节"
+)
+_TRADITIONAL_MARKERS = frozenset(
+    "們這個為說時會對發來過實現問題應該務錯誤碼調轉換間據決賴內給還沒開關樣種從網頁數庫設計書長"
+    "車門東邊讓認識請記讀寫語論議進運動單節"
+) - _SIMPLIFIED_MARKERS
+_SIMPLIFIED_RE = re.compile("[" + "".join(sorted(_SIMPLIFIED_MARKERS)) + "]")
+_TRADITIONAL_RE = re.compile("[" + "".join(sorted(_TRADITIONAL_MARKERS)) + "]")
+_HAN_RE = re.compile("[\u4e00-\u9fff]")
+_KANA_RE = re.compile("[\u3040-\u30ff]")
 _KANA_TOKENS = 0.62  # per Japanese kana
 _HANGUL_TOKENS = 0.75  # per Korean syllable
 _OTHER_LETTER_TOKENS = 0.33  # per accented, Greek or Cyrillic letter
@@ -388,21 +403,30 @@ def _looks_like_base64(run: str) -> bool:
     )
 
 
+def _han_rate(text: str) -> float:
+    if _KANA_RE.search(text) or not _HAN_RE.search(text):
+        return _HAN_TOKENS  # Japanese kanji are priced like Traditional characters
+    simplified = len(_SIMPLIFIED_RE.findall(text))
+    traditional = len(_TRADITIONAL_RE.findall(text))
+    return _HAN_TOKENS_SIMPLIFIED if simplified > traditional else _HAN_TOKENS
+
+
 def _estimate_tokens(text: str) -> float:
     # Huge single-line blobs (inline images, minified secrets) are priced by length alone.
     if len(text) > 16_384 and _BASE64_CHARS.issuperset(text[:2048]) and _looks_like_base64(text[:2048]):
         return len(text) / _BASE64_CHARS_PER_TOKEN
+    han = _han_rate(text)
     total = 0.0
     last = 0
     for match in _BASE64_RUN_RE.finditer(text):
         run = match.group(0)
         if _looks_like_base64(run):
-            total += _estimate_plain(text[last : match.start()]) + len(run) / _BASE64_CHARS_PER_TOKEN
+            total += _estimate_plain(text[last : match.start()], han) + len(run) / _BASE64_CHARS_PER_TOKEN
             last = match.end()
-    return total + _estimate_plain(text[last:])
+    return total + _estimate_plain(text[last:], han)
 
 
-def _estimate_plain(text: str) -> float:
+def _estimate_plain(text: str, han: float) -> float:
     total = 0.0
     for match in _PRETOKEN_RE.finditer(text):
         piece = match.group(0)
@@ -412,7 +436,7 @@ def _estimate_plain(text: str) -> float:
             continue
         core = piece if first.isalpha() else piece[1:]
         if core and core[0].isalpha():
-            total += _letters_tokens(_CONTRACTION_TAIL_RE.sub("", core), spaced=first == " ")
+            total += _letters_tokens(_CONTRACTION_TAIL_RE.sub("", core), han, spaced=first == " ")
             if not first.isalpha() and first not in _MERGING_PREFIXES:
                 # e.g. "`name", a CJK comma or an em dash before a word: the mark is usually a token of its own
                 total += _SYMBOL_TOKENS if ord(first) >= 128 else _PREFIX_TOKENS
@@ -421,7 +445,7 @@ def _estimate_plain(text: str) -> float:
     return total
 
 
-def _letters_tokens(core: str, *, spaced: bool) -> float:
+def _letters_tokens(core: str, han: float, *, spaced: bool) -> float:
     total = 0.0
     start = -1
     for i, ch in enumerate(core):
@@ -434,7 +458,7 @@ def _letters_tokens(core: str, *, spaced: bool) -> float:
             total += _ascii_word_tokens(core[start:i], spaced=spaced)
             start = -1
         if 0x4E00 <= code <= 0x9FFF or 0x3400 <= code <= 0x4DBF or 0xF900 <= code <= 0xFAFF:
-            total += _HAN_TOKENS
+            total += han
         elif 0x3040 <= code <= 0x30FF:
             total += _KANA_TOKENS
         elif 0xAC00 <= code <= 0xD7AF or 0x1100 <= code <= 0x11FF:

@@ -63,10 +63,10 @@ _CJK_SAMPLES: tuple[str, ...] = (
 
 
 # The estimator's constants were chosen on these samples' o200k_base counts (README, docs,
-# src/tokflame, the demo workspace, the first four CJK lines and the base64 blobs). Samples
-# marked held_out were added afterwards and are reported in their own rows, so the table shows
-# how the estimate does on text it was not tuned on.
-_FITTED_CJK_SAMPLES = 4
+# src/tokflame, the demo workspace, CJK samples 1-4 and 7, and the base64 blobs). Samples
+# marked held_out were not used for tuning and are reported in their own rows, so the table
+# shows how the estimate does on text it was not tuned on.
+_FITTED_CJK_SAMPLES = frozenset({1, 2, 3, 4, 7})
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,7 +136,7 @@ def build_corpus(repo_root: Path = REPO_ROOT) -> list[Sample]:
         samples.append(Sample("python-code", rel, path.read_text(encoding="utf-8"), held_out=True))
 
     for i, text in enumerate(_CJK_SAMPLES, 1):
-        samples.append(Sample("cjk-text", f"cjk-{i}", text, held_out=i > _FITTED_CJK_SAMPLES))
+        samples.append(Sample("cjk-text", f"cjk-{i}", text, held_out=i not in _FITTED_CJK_SAMPLES))
 
     ids = [hashlib.sha256(f"id-{i}".encode()).hexdigest() for i in range(40)]
     uuids = [

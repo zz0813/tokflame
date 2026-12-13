@@ -71,5 +71,8 @@ jobs:
       - name: Install package and tiktoken
         run: python -m pip install . tiktoken
       - name: Compare zero-dependency estimate with tiktoken o200k_base
+        # Fails if any row (held-out rows included) drifts past ±12% or the total past ±5%.
+        shell: bash  # bash -eo pipefail, so the script's exit code survives tee
         run: |
-          python scripts/tokenizer_accuracy.py --format markdown | tee -a "$GITHUB_STEP_SUMMARY"
+          python scripts/tokenizer_accuracy.py --format markdown --max-total-error 5 --max-category-error 12 \
+            | tee -a "$GITHUB_STEP_SUMMARY"
