@@ -22,6 +22,7 @@ from tokflame.cache_sim import analyze_trace_file, analyze_trace_lines
 from tokflame.config import ConfigError, load_config
 from tokflame.diagnostics import snapshot_filename
 from tokflame.diffing import diff_snapshot_files
+from tokflame.fix import apply_edits, mcp_notes, plan_agents_md_fixes, render_plan_text
 from tokflame.fixtures import build_demo_trace_lines, build_demo_workspace_files
 from tokflame.mcp_server import serve_stdio
 from tokflame.models import ScanReport, Severity, TraceReport
@@ -44,6 +45,7 @@ from tokflame.render import (
     render_scan_text,
     render_trace_text,
 )
+from tokflame.rules.tf001_eager_mcp_schema import WARNING_TOKENS as TF001_WARNING_TOKENS
 from tokflame.scanner import (
     analyze_workspace_files,
     collect_workspace_files,
@@ -69,7 +71,7 @@ from tokflame.tokenizer import (
 )
 
 _SUBCOMMANDS = frozenset(
-    {"demo", "scan", "trace", "check", "diff", "mcp", "mcp-ps", "badge", "probe", "snapshot"}
+    {"demo", "scan", "trace", "check", "diff", "mcp", "mcp-ps", "badge", "probe", "snapshot", "fix"}
 )
 
 
@@ -290,6 +292,20 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_snap.add_argument("--timeout", type=float, default=30.0, help="Seconds per server (default: 30).")
 
+    # tokflame fix [PATH]
+    p_fix = sub.add_parser(
+        "fix",
+        help="Show (or apply) edits that make AGENTS.md the single source of agent instructions.",
+    )
+    p_fix.add_argument("path", nargs="?", default=".", help="Workspace directory (default: .)")
+    p_fix.add_argument("--demo", action="store_true", help="Show the edits for the demo workspace.")
+    fix_mode = p_fix.add_mutually_exclusive_group()
+    fix_mode.add_argument(
+        "--dry-run", action="store_true", help="Print the edits as a diff (the default)."
+    )
+    fix_mode.add_argument("--write", action="store_true", help="Apply the edits to the files.")
+    p_fix.add_argument("--out", metavar="FILE", help="Write the diff to a file.")
+
     return parser
 
 
@@ -339,6 +355,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "snapshot":
         return _cmd_snapshot(args)
+    if args.command == "fix":
+        return _cmd_fix(args)
 
     # Top-level `tokflame --demo`
     if getattr(args, "demo", False):
@@ -482,6 +500,40 @@ def _scan_path(args: argparse.Namespace) -> ScanReport | int:
     except (FileNotFoundError, ConfigError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+
+
+def _cmd_fix(args: argparse.Namespace) -> int:
+    if args.demo:
+        if args.write:
+            print("error: --write can't be used with --demo", file=sys.stderr)
+            return 2
+        files = build_demo_workspace_files()
+        root_dir: Path | None = None
+    else:
+        root_dir = Path(args.path).resolve()
+        if not root_dir.is_dir():
+            print(f"error: Workspace path does not exist: {root_dir}", file=sys.stderr)
+            return 2
+        try:
+            files = collect_workspace_files(root_dir, load_config(root_dir))
+        except ConfigError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+    plan = plan_agents_md_fixes(files)
+    report = analyze_workspace_files(
+        workspace_label="fix",
+        files_map=files,
+        model=get_model_profile(str(args.model)),
+    )
+    plan.notes.extend(mcp_notes(report.root, min_tokens=TF001_WARNING_TOKENS))
+    if args.write and root_dir is not None and plan.edits:
+        try:
+            apply_edits(root_dir, plan.edits)
+        except (OSError, RuntimeError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+    _emit_output(render_plan_text(plan, write=bool(args.write)), args.out)
+    return 0
 
 
 def _cmd_snapshot(args: argparse.Namespace) -> int:

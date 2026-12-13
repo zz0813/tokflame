@@ -92,6 +92,15 @@ Drop 6 lines into `.github/workflows/context-budget.yml`. It needs **zero secret
 
 MCP servers with no saved tool snapshot are reported as `TF008` (not measured) instead of being silently counted as zero. Run `tokflame snapshot` once and commit `.tokflame/mcp/*.tools.json` to make CI measure them without starting anything.
 
+### 3b. Remove Duplicated Instructions (`tokflame fix`)
+
+```bash
+tokflame fix --dry-run     # show, as a diff, how CLAUDE.md / GEMINI.md would import AGENTS.md
+tokflame fix --write       # apply it
+```
+
+When `CLAUDE.md` or `GEMINI.md` repeats `AGENTS.md`, the proposed edit replaces it with a one-line `@AGENTS.md` import plus only the lines `AGENTS.md` doesn't have. A `.cursorrules` or Copilot instructions file that repeats it is trimmed (Cursor and Copilot already read `AGENTS.md`). MCP servers are not rewritten; heavy ones are listed with their most expensive tools.
+
 ### 4. Let Your Coding Agent Optimize Its Own Context (`tokflame mcp`)
 
 `tokflame` ships a built-in stdio MCP server whose entire 4-tool schema costs **under 450 tokens**:
@@ -250,7 +259,8 @@ Without extra packages it **estimates** tokens: it splits text the way OpenAI's 
 - [x] **v0.1 (built, not on PyPI yet):** Workspace cold-start profiler, `TF001`–`TF006` diagnostics, LCP prefix-cache simulator, zero-CDN HTML & SVG flamegraphs, SARIF 2.1.0, GitHub Action, stdio MCP server.
 - [x] **Done since v0.1 (not released yet):** `TF007` per-session MCP duplication rule and `tokflame mcp-ps`; `TF008` unmeasured MCP servers, `tokflame snapshot` and `probe`; per-agent cold-start counting for Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Copilot, Windsurf and Cline; `.tokflame.toml` ignores; `tokflame trace --latest` / `--list` session totals from `~/.claude/projects/` and `~/.codex/sessions/`; request-by-request cache-rebuild list for real Claude Code sessions.
 - [ ] **Next:** First PyPI release with tags and a container image; cache-rebuild list for Codex sessions (their logs report cached reads but no cache writes); Cursor session store.
-- [ ] **Later:** `tokflame fix --dry-run` automated deduplication (`AGENTS.md` canonicalization + lazy MCP router wrapper generator).
+- [x] **Done since v0.1 (not released yet):** `tokflame fix --dry-run` / `--write`: `AGENTS.md` canonicalization for duplicated `CLAUDE.md`, `GEMINI.md`, `.cursorrules` and Copilot instructions.
+- [ ] **Later:** lazy MCP router wrapper generator (`tokflame fix` lists the heaviest tools for now).
 - [ ] **Later:** VS Code / Cursor status-bar extension showing live workspace cold-start token badge.
 
 ---

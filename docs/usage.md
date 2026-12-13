@@ -96,6 +96,22 @@ Paths are globs relative to the workspace; `*` and `**` both cross folders. Supp
 
 ---
 
+### Removing Duplicated Instructions (`tokflame fix`)
+
+```bash
+tokflame fix --dry-run            # the default: print the edits as a unified diff, write nothing
+tokflame fix path/to/repo --write # apply them
+tokflame fix --demo               # the edits for the built-in demo workspace
+```
+
+`fix` looks for agent rule files that share at least 40% of their 4-word sequences with `AGENTS.md` (the `TF002` threshold) and proposes:
+
+- `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `GEMINI.md`: replace the file with `@AGENTS.md` followed by the lines (and their section headings) that `AGENTS.md` doesn't have. Claude Code and Gemini CLI both expand `@` imports.
+- `.cursorrules`, `.github/copilot-instructions.md` and other files whose agents already read `AGENTS.md`: remove the repeated lines, or delete the file when nothing else is left.
+- Files read by an agent that neither reads `AGENTS.md` nor expands `@` imports (for example `.windsurfrules`): a note only.
+
+Lines are compared after trimming spaces and list markers, so reworded duplicates stay and are worth a manual look. `--write` refuses to touch a file that changed since it was read. MCP servers are never edited: servers over 2,500 tokens are listed with their five most expensive tools.
+
 ## 3. Auditing Multi-Turn Session Transcripts (`tokflame trace`)
 
 ```bash
