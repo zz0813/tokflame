@@ -19,6 +19,8 @@ from tokflame.badge import (
     shields_color,
 )
 from tokflame.cache_sim import analyze_trace_file, analyze_trace_lines
+from tokflame.config import ConfigError, load_config
+from tokflame.diagnostics import snapshot_filename
 from tokflame.diffing import diff_snapshot_files
 from tokflame.fixtures import build_demo_trace_lines, build_demo_workspace_files
 from tokflame.mcp_server import serve_stdio
@@ -36,7 +38,12 @@ from tokflame.render import (
     render_scan_text,
     render_trace_text,
 )
-from tokflame.scanner import analyze_workspace_files, scan_workspace
+from tokflame.scanner import (
+    analyze_workspace_files,
+    collect_workspace_files,
+    list_mcp_servers,
+    scan_workspace,
+)
 from tokflame.sessions import (
     SessionPricing,
     SessionUsage,
@@ -55,7 +62,9 @@ from tokflame.tokenizer import (
     resolve_pricing_profile,
 )
 
-_SUBCOMMANDS = frozenset({"demo", "scan", "trace", "check", "diff", "mcp", "mcp-ps", "badge", "probe"})
+_SUBCOMMANDS = frozenset(
+    {"demo", "scan", "trace", "check", "diff", "mcp", "mcp-ps", "badge", "probe", "snapshot"}
+)
 
 
 def _configure_utf8_stdio() -> None:
@@ -242,6 +251,39 @@ def _build_parser() -> argparse.ArgumentParser:
     p_ps.add_argument("--format", default="text", choices=["text", "json"])
     p_ps.add_argument("--top", type=int, default=20, help="Rows to show in text output (default: 20).")
 
+    for workspace_parser in (p_scan, p_check, p_badge):
+        workspace_parser.add_argument(
+            "--probe-timeout",
+            type=float,
+            default=30.0,
+            metavar="SEC",
+            help="Seconds to wait for each server with --probe-mcp (default: 30).",
+        )
+        workspace_parser.add_argument(
+            "--config",
+            metavar="FILE",
+            help="Config file (default: .tokflame.toml, else [tool.tokflame] in pyproject.toml).",
+        )
+
+    # tokflame snapshot [PATH]
+    p_snap = sub.add_parser(
+        "snapshot",
+        help="Start configured stdio MCP servers and save their tools/list under .tokflame/mcp/.",
+    )
+    p_snap.add_argument("path", nargs="?", default=".", help="Workspace directory (default: .)")
+    p_snap.add_argument(
+        "--server",
+        action="append",
+        metavar="NAME",
+        help="Only this server (repeatable). Default: every stdio server in the workspace configs.",
+    )
+    p_snap.add_argument(
+        "--out-dir",
+        default=".tokflame/mcp",
+        help="Folder for snapshots, relative to the workspace (default: .tokflame/mcp).",
+    )
+    p_snap.add_argument("--timeout", type=float, default=30.0, help="Seconds per server (default: 30).")
+
     return parser
 
 
@@ -288,6 +330,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "probe":
         return _cmd_probe(args)
+
+    if args.command == "snapshot":
+        return _cmd_snapshot(args)
 
     # Top-level `tokflame --demo`
     if getattr(args, "demo", False):
@@ -399,11 +444,10 @@ def _cmd_scan(args: argparse.Namespace) -> int:
             model=get_model_profile(args.model),
         )
     else:
-        try:
-            report = scan_workspace(args.path, model_name=args.model, probe_mcp=bool(args.probe_mcp))
-        except FileNotFoundError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 2
+        scanned = _scan_path(args)
+        if isinstance(scanned, int):
+            return scanned
+        report = scanned
 
     out = _format_scan_report(report, fmt=args.format, color=color)
     _emit_output(out, args.out)
@@ -415,6 +459,84 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     ):
         print(note, file=sys.stderr)
     return 0
+
+
+def _scan_path(args: argparse.Namespace) -> ScanReport | int:
+    """Scan `args.path` with its config; an int is the exit code after an error was printed."""
+    try:
+        root = Path(args.path).resolve()
+        config = load_config(root, Path(args.config) if args.config else None)
+        return scan_workspace(
+            root,
+            model_name=args.model,
+            probe_mcp=bool(args.probe_mcp),
+            probe_timeout_sec=float(args.probe_timeout),
+            config=config,
+        )
+    except (FileNotFoundError, ConfigError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+
+def _cmd_snapshot(args: argparse.Namespace) -> int:
+    root = Path(args.path).resolve()
+    if not root.is_dir():
+        print(f"error: Workspace path does not exist: {root}", file=sys.stderr)
+        return 2
+    try:
+        config = load_config(root)
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    entries = list_mcp_servers(collect_workspace_files(root, config))
+    wanted = set(args.server or [])
+    if wanted:
+        missing = sorted(wanted - {e.name for e in entries})
+        if missing:
+            print(f"error: no MCP server named {', '.join(missing)} in this workspace's configs", file=sys.stderr)
+            return 2
+        entries = [e for e in entries if e.name in wanted]
+    if not entries:
+        print("No MCP servers configured in this workspace.", file=sys.stderr)
+        return 0
+
+    out_dir = root / args.out_dir
+    failed = 0
+    done: set[str] = set()
+    for entry in entries:
+        if entry.name in done:
+            continue
+        cmd = entry.launch_command()
+        if cmd is None:
+            target = f"{args.out_dir.rstrip('/')}/{snapshot_filename(entry.name)}"
+            print(
+                f"skipped {entry.name} ({entry.location}): remote or no command; save its tools/list "
+                f"to {target} by hand",
+                file=sys.stderr,
+            )
+            continue
+        print(f"probing {entry.name} ({entry.location}) ...", file=sys.stderr)
+        result = probe_server(
+            cmd,
+            name=entry.name,
+            model_name=args.model,
+            timeout_sec=args.timeout,
+            env=entry.launch_env(),
+            cwd=root,
+        )
+        if not result.ok:
+            failed += 1
+            print(f"error: {entry.name}: {result.error}", file=sys.stderr)
+            continue
+        done.add(entry.name)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        path = out_dir / snapshot_filename(entry.name)
+        # Only the tool list is written; launch args and env can hold secrets
+        payload = {"server": entry.name, "tools": result.raw_tools}
+        path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        rel = path.relative_to(root).as_posix()
+        print(f"wrote {rel}: {result.tool_count} tools, {result.schema_tokens:,} eager tokens")
+    return 1 if failed else 0
 
 
 def _cmd_trace(args: argparse.Namespace) -> int:
@@ -560,11 +682,10 @@ def _cmd_check(args: argparse.Namespace) -> int:
             model=get_model_profile(args.model),
         )
     else:
-        try:
-            report = scan_workspace(args.path, model_name=args.model, probe_mcp=bool(args.probe_mcp))
-        except FileNotFoundError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 2
+        scanned = _scan_path(args)
+        if isinstance(scanned, int):
+            return scanned
+        report = scanned
 
     failures: list[str] = []
     if report.cold_start_tokens > args.max_cold_tokens:
@@ -612,11 +733,10 @@ def _cmd_badge(args: argparse.Namespace) -> int:
             model=get_model_profile(args.model),
         )
     else:
-        try:
-            report = scan_workspace(args.path, model_name=args.model, probe_mcp=bool(args.probe_mcp))
-        except FileNotFoundError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 2
+        scanned = _scan_path(args)
+        if isinstance(scanned, int):
+            return scanned
+        report = scanned
     message = badge_message(report.cold_start_tokens, report.grade)
     if args.format == "shields-json":
         out = render_shields_json(args.label, message, shields_color(report.score))

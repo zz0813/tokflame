@@ -35,16 +35,58 @@ tokflame scan . --format json --out baseline.tokflame.json
 tokflame scan . --format sarif --out tokflame.sarif
 ```
 
-### Dissecting Live Stdio MCP Servers (`--probe-mcp` vs Snapshots)
+### Measuring MCP Servers (`tokflame snapshot`, `--probe-mcp`)
 
-By default, `tokflame scan` never executes subprocesses. To inspect full tool schemas for MCP servers configured in `.mcp.json` / `.cursor/mcp.json`:
+A static scan never starts processes, so it cannot see the tools of a server that is only named in a config. Such a server counts 0 tokens and is reported as `TF008` (MCP server schema not measured), and the report says the cold start is a lower bound. Two ways to measure it:
 
-- **Option A — Static Snapshot (Recommended for CI):** Save a server's `tools/list` JSON response to `.tokflame/mcp/<server-name>.tools.json` (or `<server-name>.mcp-tools.json`). `tokflame` discovers and dissects it offline automatically.
-- **Option B — Live Local Stdio Probe:** On a trusted local developer machine, run:
+- **Snapshot (recommended for CI):** run once on a machine you trust, then commit the files:
   ```bash
-  tokflame scan . --probe-mcp
+  tokflame snapshot .                  # every stdio server in the workspace's agent configs
+  tokflame snapshot . --server github  # one server; repeat --server for more
   ```
-  `tokflame` performs a bounded 5-second JSON-RPC `initialize` → `tools/list` handshake over stdio.
+  This starts each server with the command, args and env from its config, asks only `initialize` + `tools/list`, and writes `.tokflame/mcp/<server>.tools.json` (`{"server": ..., "tools": [...]}`; launch args and env are never written). Later scans read the snapshot offline. Remote (HTTP/SSE) servers are skipped: save their `tools/list` result to the same path by hand. `<server-name>.mcp-tools.json` files anywhere in the workspace are read too.
+- **Live probe:** on a trusted machine, `tokflame scan . --probe-mcp` (or `check` / `badge`) starts the stdio servers during the scan. `--probe-timeout SEC` sets the wait per server (default 30).
+
+---
+
+### What Each Agent Loads
+
+The cold start is counted **per agent**, because an agent never loads another agent's files. The headline `Cold-Start Load` is the heaviest single agent; the flame breakdown and `workspace_total_tokens` show every file of every agent together.
+
+| Agent | Instruction files (eager) | Listed by description only | MCP config |
+| :--- | :--- | :--- | :--- |
+| Claude Code | `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md`, plus files they `@import` | `.claude/skills/*/SKILL.md`, `.claude/agents/*.md`, `.claude/commands/*.md` | `.mcp.json` |
+| Codex CLI | `AGENTS.md`, `AGENTS.override.md` | `.agents/skills/*/SKILL.md` | `.codex/config.toml` (`[mcp_servers.*]`) |
+| Gemini CLI | `GEMINI.md`, plus files it `@imports` | `.gemini/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md` | `.gemini/settings.json` |
+| OpenCode | `AGENTS.md` (falls back to `CLAUDE.md` when there is no `AGENTS.md`) | `.opencode/skills/*/SKILL.md`, `.claude/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md` | `opencode.json` / `opencode.jsonc` (`mcp`) |
+| Cursor | `AGENTS.md`, `.cursorrules`, `.cursor/rules/*.mdc` | | `.cursor/mcp.json` |
+| GitHub Copilot | `AGENTS.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | | `.vscode/mcp.json` |
+| Windsurf | `.windsurfrules`, `.windsurf/rules/*.md` | | |
+| Cline | `.clinerules` (file or folder) | | |
+
+- `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` in subfolders are counted as lazy: agents read them only when they work in that folder.
+- Skills in any other folder, `mcp.json`, and standalone tool snapshots have no single owner, so they are counted for every agent found in the workspace.
+- Cursor, Copilot, Windsurf and Cline are mapped from their rule files only; their skill and subagent features are not counted yet.
+- An `@path` import is counted once, for the agents that load the importing file, and only when the file is inside the workspace. `@` inside code spans and code blocks is ignored.
+- Servers switched off in their config (`enabled = false`, `"enabled": false`, `"disabled": true`) are skipped.
+
+---
+
+### Ignoring Findings (`.tokflame.toml`)
+
+Put a `.tokflame.toml` in the workspace root (or a `[tool.tokflame]` table in `pyproject.toml`; `--config FILE` picks another file):
+
+```toml
+[ignore]
+rules = ["TF004"]                 # switch a rule off everywhere
+paths = ["docs/examples/**"]      # never scan these files
+
+[[ignore.finding]]                # switch one rule off for matching files only
+rule = "TF006"
+path = "SECURITY.md"
+```
+
+Paths are globs relative to the workspace; `*` and `**` both cross folders. Suppressed findings do not count toward the score or the CI gate, and the report says how many were suppressed. Unknown keys or rule ids are an error (exit code 2), so a typo never silently turns a check off.
 
 ---
 
@@ -95,7 +137,10 @@ jobs:
           min-score: "80"
           fail-on: "error"
           model: "gpt-5-codex"
+          # probe-mcp: "true"   # start the repo's stdio MCP servers to measure them (trusted branches only)
 ```
+
+`probe-mcp` is off by default because it runs commands from the checked-out repository; a pull request from a fork could change them. Prefer committed snapshots from `tokflame snapshot`.
 
 ### Direct CLI Gate & Snapshot Diffing
 

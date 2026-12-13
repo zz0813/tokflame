@@ -1,0 +1,190 @@
+"""Coverage of each supported agent's config files, and per-agent cold-start accounting."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from tokflame.scanner import analyze_workspace_files, scan_workspace
+from tokflame.tokenizer import count_tokens, get_model_profile
+
+MODEL = get_model_profile("claude-4-sonnet")
+
+_TOOL = {
+    "name": "search_issues",
+    "description": "Search issues in the tracker.",
+    "inputSchema": {"type": "object", "properties": {"q": {"type": "string"}, "limit": {"type": "integer"}}},
+}
+
+
+def _scan(files: dict[str, str]):  # type: ignore[no-untyped-def]
+    return analyze_workspace_files(workspace_label="w", files_map=files, model=MODEL)
+
+
+def _mcp_names(report) -> set[str]:  # type: ignore[no-untyped-def]
+    return {
+        n.meta.get("server_name", "")
+        for s in report.root.children
+        if s.meta.get("surface") == "mcp"
+        for n in s.children
+    }
+
+
+def _write(root: Path, rel: str, text: str) -> None:
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+class McpConfigFormatTests(unittest.TestCase):
+    def test_codex_config_toml_mcp_servers(self) -> None:
+        toml = (
+            'model = "gpt-5-codex"\n\n'
+            "[mcp_servers.tracker]\n"
+            'command = "npx"\nargs = ["-y", "tracker-mcp"]\n\n'
+            "[mcp_servers.off]\n"
+            'command = "x"\nenabled = false\n'
+        )
+        report = _scan({".codex/config.toml": toml})
+        self.assertEqual(_mcp_names(report), {"tracker"})
+        self.assertEqual(report.agent_cold_start.keys(), {"codex"})
+
+    def test_gemini_settings_json(self) -> None:
+        cfg = {"mcpServers": {"docs": {"httpUrl": "https://example.invalid/mcp"}, "gh": {"command": "gh-mcp"}}}
+        report = _scan({".gemini/settings.json": json.dumps(cfg)})
+        self.assertEqual(_mcp_names(report), {"docs", "gh"})
+        self.assertIn("gemini-cli", report.agent_cold_start)
+
+    def test_opencode_jsonc_with_comments_and_command_array(self) -> None:
+        text = (
+            "{\n"
+            '  // project servers\n'
+            '  "$schema": "https://opencode.ai/config.json",\n'
+            '  "mcp": {\n'
+            '    "tracker": {"type": "local", "command": ["npx", "-y", "tracker-mcp"], "enabled": true},\n'
+            '    "off": {"type": "local", "command": ["x"], "enabled": false},\n'
+            '    "remote": {"type": "remote", "url": "https://example.invalid/mcp"},\n'
+            "  },\n"
+            "}\n"
+        )
+        report = _scan({"opencode.jsonc": text})
+        self.assertEqual(_mcp_names(report), {"tracker", "remote"})
+        server_cfg = [d for d in report.diagnostics if d.rule_id == "TF007"]
+        self.assertTrue(any("npx" in d.message for d in server_cfg))
+
+    def test_tool_snapshot_is_matched_to_codex_server(self) -> None:
+        toml = '[mcp_servers.tracker]\ncommand = "tracker-mcp"\n'
+        snap = json.dumps({"server": "tracker", "tools": [_TOOL]})
+        report = _scan({".codex/config.toml": toml, ".tokflame/mcp/tracker.tools.json": snap})
+        self.assertGreater(report.agent_cold_start["codex"], 20)
+        self.assertEqual(report.unmeasured_mcp_servers, [])
+
+
+class RuleFileCoverageTests(unittest.TestCase):
+    def test_more_agent_rule_files_are_found(self) -> None:
+        files = {
+            ".github/instructions/py.instructions.md": "---\napplyTo: '**/*.py'\n---\nUse ruff.\n",
+            ".windsurf/rules/style.md": "# Style\n\nTabs.\n",
+            ".clinerules": "# Cline\n\nBe brief.\n",
+            "AGENTS.override.md": "# Override\n\nLocal only.\n",
+        }
+        report = _scan(files)
+        names = {n.name for s in report.root.children for n in s.children}
+        self.assertTrue(set(files) <= names, names)
+        self.assertEqual(report.agent_cold_start.keys(), {"codex", "copilot", "windsurf", "cline"})
+
+    def test_claude_subagents_load_description_eagerly_and_body_lazily(self) -> None:
+        body = "You review SQL migrations.\n" * 40
+        agent = f"---\nname: sql-reviewer\ndescription: Reviews SQL migrations.\n---\n{body}"
+        report = _scan({".claude/agents/sql-reviewer.md": agent})
+        node = next(n for s in report.root.children for n in s.children if n.path == ".claude/agents/sql-reviewer.md")
+        self.assertLess(node.total_tokens, 30)
+        self.assertGreater(node.total_lazy_tokens, 100)
+        self.assertEqual(report.agent_cold_start.keys(), {"claude-code"})
+
+    def test_nested_rule_files_are_lazy(self) -> None:
+        report = _scan({"CLAUDE.md": "# Root\n\nShort.\n", "pkg/api/CLAUDE.md": "# Api\n\n" + "Detail. " * 200})
+        self.assertLess(report.cold_start_tokens, 40)
+        self.assertGreater(report.lazy_pool_tokens, 300)
+
+
+class PerAgentAccountingTests(unittest.TestCase):
+    def test_rule_files_of_different_agents_are_not_summed(self) -> None:
+        agents_md = "# Shared\n\n" + "Run the full test suite before you push. " * 30
+        files = {
+            "AGENTS.md": agents_md,
+            "CLAUDE.md": "# Claude\n\n" + "Prefer small commits with clear messages. " * 20,
+            ".github/copilot-instructions.md": "# Copilot\n\nUse 4 spaces.\n",
+        }
+        report = _scan(files)
+        per = report.agent_cold_start
+        self.assertEqual(set(per), {"claude-code", "codex", "opencode", "cursor", "copilot"})
+        self.assertEqual(report.cold_start_tokens, max(per.values()))
+        self.assertLess(report.cold_start_tokens, report.workspace_total_tokens)
+        self.assertEqual(report.workspace_total_tokens, report.root.total_tokens)
+        self.assertGreater(per["copilot"], per["codex"])  # AGENTS.md + its own file
+        self.assertEqual(report.to_dict()["summary"]["agent_cold_start_tokens"], per)
+
+    def test_opencode_falls_back_to_claude_md_without_agents_md(self) -> None:
+        report = _scan({"CLAUDE.md": "# Claude\n\nRun tests.\n"})
+        self.assertEqual(report.agent_cold_start["opencode"], report.agent_cold_start["claude-code"])
+
+    def test_skill_location_decides_which_agents_load_it(self) -> None:
+        skill = "---\nname: s\ndescription: Deploy the service.\n---\nSteps.\n"
+        report = _scan(
+            {
+                "CLAUDE.md": "# C\n\nHi.\n",
+                "AGENTS.md": "# A\n\nHi.\n",
+                ".claude/skills/deploy/SKILL.md": skill,
+            }
+        )
+        per = report.agent_cold_start
+        self.assertGreater(per["claude-code"], per["codex"])
+        shared = _scan({"CLAUDE.md": "# C\n\nHi.\n", "AGENTS.md": "# A\n\nHi.\n", ".agents/skills/d/SKILL.md": skill})
+        self.assertGreater(shared.agent_cold_start["codex"], per["codex"])
+        # Claude Code does not read .agents/skills; OpenCode reads .claude/skills too.
+        base = _scan({"CLAUDE.md": "# C\n\nHi.\n", "AGENTS.md": "# A\n\nHi.\n"})
+        self.assertEqual(shared.agent_cold_start["claude-code"], base.agent_cold_start["claude-code"])
+        self.assertGreater(per["opencode"], per["codex"])
+
+
+class ImportTests(unittest.TestCase):
+    def test_claude_md_at_imports_are_scanned_and_counted_for_claude(self) -> None:
+        big = "# Big\n\n" + "Architecture notes for the payments service. " * 80
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write(root, "CLAUDE.md", "# Claude\n\nSee @docs/big.md and mail me@example.com.\n\n```\n@docs/nope.md\n```\n")
+            _write(root, "docs/big.md", big)
+            _write(root, "docs/nope.md", "# Not imported\n\n" + "x " * 500)
+            report = scan_workspace(root)
+        claude = report.agent_cold_start["claude-code"]
+        self.assertGreater(claude, count_tokens(big, MODEL) - 5)
+        self.assertLess(claude, count_tokens(big, MODEL) + 60)
+        paths = {n.path for s in report.root.children for n in s.children for n in [n, *n.children]}
+        self.assertIn("docs/big.md", paths)
+        self.assertNotIn("docs/nope.md", paths)
+
+    def test_import_of_agents_md_is_not_double_counted(self) -> None:
+        agents_md = "# Shared\n\n" + "Run the full test suite before you push. " * 30
+        report = _scan({"AGENTS.md": agents_md, "CLAUDE.md": "@AGENTS.md\n"})
+        per = report.agent_cold_start
+        self.assertEqual(per["claude-code"], report.root.total_tokens)
+        self.assertEqual(report.workspace_total_tokens, per["claude-code"])
+        tf002 = [d for d in report.diagnostics if d.rule_id == "TF002"]
+        self.assertEqual(tf002, [])
+
+    def test_import_outside_workspace_or_missing_is_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            root.mkdir()
+            _write(Path(tmp), "secret.md", "# outside\n")
+            _write(root, "GEMINI.md", "# G\n\n@../secret.md @~/x.md @missing.md\n")
+            report = scan_workspace(root)
+        paths = {c.path for s in report.root.children for n in s.children for c in n.children}
+        self.assertFalse(any("secret" in p for p in paths))
+
+
+if __name__ == "__main__":
+    unittest.main()

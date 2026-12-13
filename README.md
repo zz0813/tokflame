@@ -11,7 +11,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/zz0813/tokflame/ci.yml?branch=main&label=CI)](.github/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Works out of the box with **OpenAI Codex CLI** · **Claude Code** · **Cursor** · **Gemini CLI** · **OpenCode** · **MCP Servers**  
+Works out of the box with **OpenAI Codex CLI** · **Claude Code** · **Cursor** · **Gemini CLI** · **OpenCode** · **MCP Servers** ([what each agent loads](docs/usage.md#what-each-agent-loads))  
 **100% local & offline · Zero API keys · Zero mandatory dependencies · Zero telemetry**
 
 </div>
@@ -81,7 +81,10 @@ Drop 6 lines into `.github/workflows/context-budget.yml`—runs in `<1s` with **
     min-score: "80"
     fail-on: "error"
     model: "gpt-5-codex"
+    # probe-mcp: "true"   # start stdio MCP servers to measure them; only on trusted branches
 ```
+
+MCP servers with no saved tool snapshot are reported as `TF008` (not measured) instead of being silently counted as zero. Run `tokflame snapshot` once and commit `.tokflame/mcp/*.tools.json` to make CI measure them without starting anything.
 
 ### 4. Let Your Coding Agent Optimize Its Own Context (`tokflame mcp`)
 
@@ -144,12 +147,16 @@ tokflame v0.1.0 — Workspace Cold-Start Context Profile
 ==========================================================================
 Workspace       : demo-acme-monorepo
 Model Profile   : claude-4-sonnet (200,000 tok window | bpe-calibrated)
-Cold-Start Load : 8,233 tokens (4.12% of window before Turn 1)
+Cold-Start Load : 7,565 tokens (3.78% of window before Turn 1, heaviest agent session)
+  claude-code: 7,565 tokens
+  codex, opencode: 668 tokens
+  gemini-cli: 410 tokens
+  cursor, copilot: 258 tokens
 Lazy Skill Pool : 414 tokens (deferred until triggered)
-Reclaimable     : 6,920 tokens (~$2.47 uncached / $0.27 cached per 100 turns)
+Reclaimable     : 6,920 tokens (~$2.27 uncached / $0.25 cached per 100 turns)
 Health Score    : F (0/100)
 
-Diagnostics (24 findings)
+Diagnostics (27 findings)
 --------------------------------------------------------------------------
   [TF001 ERROR] Eager MCP Schema Explosion [-6,151 tok]
     Location : .mcp.json::enterprise-cloud-suite:1
@@ -181,7 +188,7 @@ Diagnostics (24 findings)
 
 ---
 
-## Built-In Diagnostic Rules (`TF001`–`TF007`)
+## Built-In Diagnostic Rules (`TF001`–`TF008`)
 
 | Rule | Default Severity | What It Catches |
 | :--- | :---: | :--- |
@@ -190,8 +197,20 @@ Diagnostics (24 findings)
 | **`TF003`** | `WARNING` | **Cache-Busting Dynamic Prefix:** Live timestamps (`2026-...T...`), `{{NOW}}` macros, or `$(date)` / `$(git rev-parse)` inside static rules/schemas. |
 | **`TF004`** | `INFO` | **Unbounded Tool Output Contract:** Search/list/log MCP tools missing `limit`, `maxResults`, `maxChars`, or `cursor` bounds. |
 | **`TF005`** | `WARNING` | **Skill Frontmatter Bloat:** `SKILL.md` YAML `description` exceeds `180` tokens (defeating progressive disclosure). |
-| **`TF006`** | `ERROR` | **Tool-Poisoning & Hidden Unicode:** Zero-width / bidi control characters (`U+200B..U+2069`) or covert prompt-injection / secret-read directives in schemas. |
+| **`TF006`** | `ERROR` / `WARNING` | **Tool-Poisoning & Hidden Unicode:** Bidi controls, or zero-width characters between ASCII text (`U+200B..U+2060`), or covert prompt-injection / secret-read directives. Emoji joiners and the ZWNJ used in Persian and Indic scripts are not flagged. In rule files and skill bodies, a directive inside a code block, quote, or warning sentence is a `WARNING` (it usually documents an attack); in MCP tool schemas it is always an `ERROR`. |
 | **`TF007`** | `INFO` | **Per-Session MCP Process Duplication:** stdio MCP servers that point at a shared backend (`--cdp-endpoint`, `localhost` URLs, DB URLs) or start via `npx`/`uvx`/`bunx`/`pnpm dlx`, and configs with `>=5` stdio servers; every agent session spawns its own copy. |
+| **`TF008`** | `INFO` | **MCP Server Not Measured:** A configured server has no tool snapshot, so its schema cost is unknown and the cold start is a lower bound. Fix with `tokflame snapshot` or `--probe-mcp`. |
+
+To turn off a rule, a path, or one finding, add a `.tokflame.toml` (or `[tool.tokflame]` in `pyproject.toml`):
+
+```toml
+[ignore]
+rules = ["TF007"]
+paths = ["docs/security/**"]
+finding = [{ rule = "TF006", path = "SECURITY.md" }]
+```
+
+Suppressed findings are counted in the report so they never disappear silently. See [docs/usage.md](docs/usage.md#ignoring-findings-tokflametoml).
 
 ---
 
@@ -212,7 +231,7 @@ Zero dependencies means `uvx tokflame` launches in ~150ms in air-gapped CI conta
 <details>
 <summary><strong>Does `tokflame scan` execute MCP servers in `.mcp.json`?</strong></summary>
 
-**Not by default.** Static scans never spawn child processes. If you want `tokflame` to query live stdio MCP servers for `tools/list`, pass `--probe-mcp` explicitly on trusted configs, or save static tool snapshots under `.tokflame/mcp/<server>.tools.json` for zero-execution CI checks.
+**Not by default.** Static scans never spawn child processes. To measure a server, run `tokflame snapshot` once on your own machine (it starts each stdio server, sends only `initialize` + `tools/list`, and writes `.tokflame/mcp/<server>.tools.json`), then commit the files so CI scans stay execution-free. Or pass `--probe-mcp` on trusted configs. Servers that are neither probed nor snapshotted are reported as `TF008` and the cold start is marked as a lower bound.
 </details>
 
 ---
