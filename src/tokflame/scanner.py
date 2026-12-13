@@ -245,7 +245,7 @@ def analyze_workspace_files(
                     category="rule_file",
                     text=content,
                     tokens=rule_node.total_tokens or rule_node.total_lazy_tokens,
-                    meta={"lazy": not eager},
+                    meta={"lazy": not eager, "agents": sorted(owners)},
                 )
             )
             if eager:
@@ -288,7 +288,7 @@ def analyze_workspace_files(
                     category="rule_file",
                     text=imp_text,
                     tokens=imp_tokens,
-                    meta={"imported_by": norm},
+                    meta={"imported_by": norm, "agents": sorted(owners)},
                 )
             )
 
