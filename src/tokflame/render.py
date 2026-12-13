@@ -41,7 +41,8 @@ def render_scan_text(report: ScanReport, *, color: bool = True) -> str:
     lines.extend(
         [
             f"Lazy Skill Pool : {report.lazy_pool_tokens:,} tokens (deferred until triggered)",
-            f"Reclaimable     : {c_yel}{report.reclaimable_tokens:,} tokens{c_rst} (~${report.cold_cost_per_100_turns_usd:.2f} uncached / ${report.cached_cost_per_100_turns_usd:.2f} cached per 100 turns)",
+            f"Prefix Cost     : ~${report.cold_cost_per_100_turns_usd:.2f} uncached / ${report.cached_cost_per_100_turns_usd:.2f} cached per 100 turns",
+            f"Reclaimable     : {c_yel}{report.reclaimable_tokens:,} tokens{c_rst} (~${report.reclaimable_uncached_100_turn_usd:.2f} uncached / ${report.reclaimable_cached_100_turn_usd:.2f} cached per 100 turns)",
             f"Health Score    : {grade_color}{c_bold}{report.grade} ({report.score}/100){c_rst}",
         ]
     )
@@ -243,8 +244,8 @@ def render_scan_markdown(report: ScanReport) -> str:
         f"| **Cold-Start Context Load** | **{report.cold_start_tokens:,} tokens** ({report.context_utilization_pct:.2f}% of `{report.model.name}`) |",
         *(f"| ↳ {agents} | {tokens:,} tokens |" for agents, tokens in _agent_groups(report)),
         f"| **Lazy Skill Body Pool** | {report.lazy_pool_tokens:,} tokens |",
-        f"| **Reclaimable Bloat** | **{report.reclaimable_tokens:,} tokens** |",
         f"| **100-Turn Prefix Cost (Uncached / Cached)** | `${report.cold_cost_per_100_turns_usd:.2f}` / `${report.cached_cost_per_100_turns_usd:.2f}` |",
+        f"| **Reclaimable Bloat** | **{report.reclaimable_tokens:,} tokens** (`${report.reclaimable_uncached_100_turn_usd:.2f}` / `${report.reclaimable_cached_100_turn_usd:.2f}` per 100 turns) |",
         "",
     ]
     if report.unmeasured_mcp_servers:
@@ -636,7 +637,7 @@ function initHeader() {{
     document.getElementById("subtitle").textContent =
       "Workspace: " + DATA.scan.workspace + " · Model: " + DATA.scan.model.name + " (" + fmt(DATA.scan.model.context_window) + " window)";
     kpis.push(["Cold-Start Tokens", fmt(s.cold_start_tokens) + " (" + s.context_utilization_pct + "%)"]);
-    kpis.push(["Reclaimable Bloat", fmt(s.reclaimable_tokens) + " tok"]);
+    kpis.push(["Reclaimable Bloat", fmt(s.reclaimable_tokens) + " tok ($" + s.reclaimable_uncached_100_turn_usd + " / 100 turns)"]);
     kpis.push(["Lazy Skill Pool", fmt(s.lazy_pool_tokens) + " tok"]);
     kpis.push(["100-Turn Prefix Cost", "$" + s.uncached_100_turn_usd + " / $" + s.cached_100_turn_usd]);
   }}

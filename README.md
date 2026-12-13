@@ -159,7 +159,8 @@ Cold-Start Load : 5,920 tokens (2.96% of window before Turn 1, heaviest agent se
   gemini-cli: 349 tokens
   cursor, copilot: 217 tokens
 Lazy Skill Pool : 346 tokens (deferred until triggered)
-Reclaimable     : 5,251 tokens (~$1.78 uncached / $0.19 cached per 100 turns)
+Prefix Cost     : ~$1.78 uncached / $0.19 cached per 100 turns
+Reclaimable     : 5,251 tokens (~$1.58 uncached / $0.17 cached per 100 turns)
 Health Score    : F (0/100)
 
 Diagnostics (27 findings)

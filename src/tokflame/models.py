@@ -144,19 +144,32 @@ class ScanReport:
     def reclaimable_tokens(self) -> int:
         return min(self.cold_start_tokens, sum(d.wasted_tokens for d in self.diagnostics))
 
+    def _uncached_100_turn_usd(self, tokens: int) -> float:
+        return round((tokens * 100 / 1_000_000.0) * self.model.uncached_input_usd_per_m, 4)
+
+    def _cached_100_turn_usd(self, tokens: int) -> float:
+        first = (tokens / 1_000_000.0) * self.model.uncached_input_usd_per_m
+        rest = (tokens * 99 / 1_000_000.0) * self.model.cached_input_usd_per_m
+        return round(first + rest, 4)
+
     @property
     def cold_cost_per_100_turns_usd(self) -> float:
-        """Estimated cold/uncached prefix cost across 100 turns if uncached vs cached."""
-        return round(
-            (self.cold_start_tokens * 100 / 1_000_000.0) * self.model.uncached_input_usd_per_m,
-            4,
-        )
+        """Cost of re-sending the whole cold-start prefix on 100 turns with no prompt cache."""
+        return self._uncached_100_turn_usd(self.cold_start_tokens)
 
     @property
     def cached_cost_per_100_turns_usd(self) -> float:
-        first = (self.cold_start_tokens / 1_000_000.0) * self.model.uncached_input_usd_per_m
-        rest = (self.cold_start_tokens * 99 / 1_000_000.0) * self.model.cached_input_usd_per_m
-        return round(first + rest, 4)
+        """Same prefix, written once and read from the prompt cache on the other 99 turns."""
+        return self._cached_100_turn_usd(self.cold_start_tokens)
+
+    @property
+    def reclaimable_uncached_100_turn_usd(self) -> float:
+        """What the reclaimable tokens alone cost over 100 turns with no prompt cache."""
+        return self._uncached_100_turn_usd(self.reclaimable_tokens)
+
+    @property
+    def reclaimable_cached_100_turn_usd(self) -> float:
+        return self._cached_100_turn_usd(self.reclaimable_tokens)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -179,6 +192,8 @@ class ScanReport:
                 "grade": self.grade,
                 "uncached_100_turn_usd": self.cold_cost_per_100_turns_usd,
                 "cached_100_turn_usd": self.cached_cost_per_100_turns_usd,
+                "reclaimable_uncached_100_turn_usd": self.reclaimable_uncached_100_turn_usd,
+                "reclaimable_cached_100_turn_usd": self.reclaimable_cached_100_turn_usd,
                 "surface_totals": self.surface_totals,
                 "workspace_total_tokens": self.workspace_total_tokens,
                 "agent_cold_start_tokens": self.agent_cold_start,
