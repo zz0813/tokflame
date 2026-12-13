@@ -105,3 +105,10 @@ agents = ["opencode"]
 "opencode.jsonc" = ["opencode"]
 "mcp.json" = []
 "claude_desktop_config.json" = []
+
+# Agents whose MCP tool search loads tool schemas on demand instead of at session start, by
+# default on supported models. Their MCP schema tokens still count in the cold start (they load
+# up front when tool search is off or unavailable), but TF001 reports them as "may load".
+# Claude Code: https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search
+[mcp_tool_search]
+agents = ["claude-code"]

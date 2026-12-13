@@ -104,6 +104,18 @@ def skill_agents(path: str) -> tuple[str, ...]:
     return ()
 
 
+# Agents that defer MCP tool schemas until used (tool search), by default on supported models.
+MCP_TOOL_SEARCH_AGENTS: frozenset[str] = frozenset(
+    _agents_of(_DATA["mcp_tool_search"]["agents"], "mcp_tool_search.agents")
+)
+
+
+def defers_mcp_tools(agents: tuple[str, ...] | list[str] | set[str]) -> bool:
+    """True when every agent that reads an MCP config defers its tool schemas by default."""
+    named = {a for a in agents if a != SHARED}
+    return bool(named) and len(named) == len(set(agents)) and named <= MCP_TOOL_SEARCH_AGENTS
+
+
 def is_mcp_config(path: str) -> bool:
     return path in MCP_CONFIG_FILES or path.endswith("/mcp.json")
 

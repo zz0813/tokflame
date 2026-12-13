@@ -96,7 +96,7 @@ LLM inference providers cache KV tensors strictly across **byte-identical token 
 
 | Rule | Severity | Detection Mechanism |
 | :--- | :--- | :--- |
-| `TF001` | `WARNING` / `ERROR` | Eager MCP server schema footprint `>= 2,500` / `>= 5,000` tokens. |
+| `TF001` | `WARNING` / `ERROR` (`INFO` / `WARNING` for Claude Code only) | MCP server schema footprint `>= 2,500` / `>= 5,000` tokens. One level lower, with no reclaimable tokens, when only agents with MCP tool search read the config (`[mcp_tool_search]` in `data/agents.toml`). |
 | `TF002` | `WARNING` / `INFO` | 4-gram word-shingle Jaccard similarity `>= 0.40` across instruction files (`AGENTS.md` vs `CLAUDE.md`, etc.). `WARNING` with wasted tokens only when one agent loads both files; otherwise `INFO` with zero wasted tokens. |
 | `TF003` | `WARNING` | Regex match for ISO-8601 timestamps, `{{NOW}}`/`{{TIMESTAMP}}` macros, or `$(date ...)` substitutions inside static prefixes. |
 | `TF004` | `INFO` | Collection/search/log MCP tools missing `limit` / `maxResults` / `maxChars` / `cursor` schema bounds. |

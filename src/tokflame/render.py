@@ -38,6 +38,8 @@ def render_scan_text(report: ScanReport, *, color: bool = True) -> str:
         f"Cold-Start Load : {c_bold}{report.cold_start_tokens:,} tokens{c_rst} ({report.context_utilization_pct:.2f}% of window before Turn 1{_heaviest_agent_note(report)})",
     ]
     lines.extend(f"  {row}" for row in _agent_rows(report))
+    if report.deferrable_mcp_tokens:
+        lines.append(f"May Defer       : {_deferrable_note(report)}")
     lines.extend(
         [
             f"Lazy Skill Pool : {report.lazy_pool_tokens:,} tokens (deferred until triggered)",
@@ -102,6 +104,11 @@ def _agent_groups(report: ScanReport) -> list[tuple[str, int]]:
 
 def _agent_rows(report: ScanReport) -> list[str]:
     return [f"{agents}: {tokens:,} tokens" for agents, tokens in _agent_groups(report)]
+
+
+def _deferrable_note(report: ScanReport) -> str:
+    parts = ", ".join(f"{tokens:,} of {agent}'s" for agent, tokens in report.deferrable_mcp_tokens.items())
+    return f"{parts} tokens are MCP schemas that tool search may load only when a tool is used"
 
 
 def _unmeasured_note(report: ScanReport) -> str:
@@ -243,6 +250,11 @@ def render_scan_markdown(report: ScanReport) -> str:
         "| :--- | ---: |",
         f"| **Cold-Start Context Load** | **{report.cold_start_tokens:,} tokens** ({report.context_utilization_pct:.2f}% of `{report.model.name}`) |",
         *(f"| ↳ {agents} | {tokens:,} tokens |" for agents, tokens in _agent_groups(report)),
+        *(
+            [f"| ↳ may defer (MCP tool search) | {_deferrable_note(report)} |"]
+            if report.deferrable_mcp_tokens
+            else []
+        ),
         f"| **Lazy Skill Body Pool** | {report.lazy_pool_tokens:,} tokens |",
         f"| **100-Turn Prefix Cost (Uncached / Cached)** | `${report.cold_cost_per_100_turns_usd:.2f}` / `${report.cached_cost_per_100_turns_usd:.2f}` |",
         f"| **Reclaimable Bloat** | **{report.reclaimable_tokens:,} tokens** (`${report.reclaimable_uncached_100_turn_usd:.2f}` / `${report.reclaimable_cached_100_turn_usd:.2f}` per 100 turns) |",

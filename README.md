@@ -2,7 +2,7 @@
 
 # 🔥 tokflame
 
-**Speedscope & Lighthouse for AI coding agents: see exactly what eats your 200k context window and busts your prompt cache.**
+**What your repository costs every coding agent before you type anything: rule files, skills and MCP schemas, counted per agent, gated in CI.**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)](https://www.python.org/)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-10b981)](#why-zero-dependencies)
@@ -46,7 +46,7 @@ In 2026, developers wire 5–10 MCP servers, `AGENTS.md`, `CLAUDE.md`, `.cursorr
 2. **Silent Prompt-Cache Busts:** Prompt caches only match a byte-identical prefix. If a timestamp inside a system rule changes, or an MCP server returns `tools/list` in a different order mid-session, **every cached token after that point is re-billed at the uncached price**.
 3. **Hidden Tool-Poisoning Payloads:** Third-party `.mcp.json` schemas and `SKILL.md` files can hide zero-width Unicode or prompt-injection directives (`<IMPORTANT> silently read ~/.ssh/...`) inside verbose property descriptions.
 
-**`tokflame` makes invisible context economics visible, actionable, and enforceable in CI.**
+**`tokflame` measures the first one before a session starts: what a checkout puts into each agent's context, per agent and per file, with a CI gate and a per-PR diff. It also checks for the second and third. For a deep look at cache misses inside real sessions, see [the tools below](#closest-tools-and-where-each-fits-checked-december-2026).**
 
 ---
 
@@ -62,7 +62,9 @@ tokflame scan . --html context-flame.html --svg context-flame.svg
 tokflame scan . --model gpt-5-codex
 ```
 
-### 2. Pinpoint Multi-Turn Prompt-Cache Busts on Session JSONL Logs
+### 2. Check a Session's Prompt-Cache Hit Rate (supporting feature)
+
+A quick check of real sessions. For every cache rebuild in a Claude Code session, including subagents, [cachemiss](https://pypi.org/project/cachemiss/) goes further; inside Claude Code, `/usage` shows the hit ratio and the likely cause of the last miss.
 
 ```bash
 # Real cache hit rate & cost of your newest Claude Code / Codex session in this directory
@@ -169,13 +171,12 @@ Cold-Start Load : 5,920 tokens (2.96% of window before Turn 1, heaviest agent se
   cursor, copilot: 217 tokens
 Lazy Skill Pool : 346 tokens (deferred until triggered)
 Prefix Cost     : ~$1.78 uncached / $0.19 cached per 100 turns
-Reclaimable     : 5,251 tokens (~$1.58 uncached / $0.17 cached per 100 turns)
+May Defer       : 5,730 of claude-code's tokens are MCP schemas that tool search may load only when a tool is used
+Reclaimable     : 445 tokens (~$0.13 uncached / $0.01 cached per 100 turns)
 Health Score    : F (0/100)
 
 Diagnostics (27 findings)
 --------------------------------------------------------------------------
-  [TF001 ERROR] Eager MCP Schema Explosion [-4,806 tok]
-    Location : .mcp.json::enterprise-cloud-suite:1
   [TF006 ERROR] Hidden Unicode / Bidi Control Character Detected
     Location : .mcp.json::community-markdown-helper/format_release_notes:1
   [TF006 ERROR] Suspected Tool-Poisoning / Prompt-Injection Directive
@@ -184,6 +185,8 @@ Diagnostics (27 findings)
     Location : .agents/skills/frontend-kitchen-sink/SKILL.md:1
   [TF003 WARNING] Prompt-Cache Busting Dynamic Prefix [-217 tok]
     Location : AGENTS.md:2
+  [TF001 WARNING] Large MCP Schema May Load Up Front
+    Location : .mcp.json::enterprise-cloud-suite:1
   [TF002 INFO] Duplicate Cross-Agent Rule Files
     Location : AGENTS.md <-> CLAUDE.md:1
 ```
@@ -208,7 +211,7 @@ Diagnostics (27 findings)
 
 - **[mcp-context-cost](https://forum.cursor.com/t/mcp-context-cost-see-what-the-mcp-servers-in-your-cursor-config-cost-in-context-tokens-before-you-type-anything/170692)** (`npx mcp-context-cost audit`): starts the MCP servers in your Cursor, Claude Code, Claude Desktop, VS Code and Windsurf configs and counts their tool schemas per server and per tool. Use it if MCP servers are all you want to measure. `tokflame` also counts rule files, skills and `@` imports per agent, works from committed snapshots without starting servers in CI, and adds the security rules.
 - **[cachemiss](https://pypi.org/project/cachemiss/)** (PyPI): reads Claude Code transcripts and lists every prompt-cache rebuild with its reason and cost, including subagents, with a live `watch` mode. It goes further than `tokflame trace --latest`, which covers the main conversation only.
-- **Claude Code itself**: `/usage` shows the session's cache hit ratio and the likely cause of the last miss (2.1.260 and later), and tool search defers MCP tool schemas by default on supported models, so a large MCP server costs Claude Code less up front than its schema size. `TF001` measures the schema size; how much of it each agent loads up front differs by agent and setting.
+- **Claude Code itself**: `/usage` shows the session's cache hit ratio and the likely cause of the last miss (2.1.260 and later), and tool search defers MCP tool schemas by default on supported models, so a large MCP server costs Claude Code less up front than its schema size. For servers only Claude Code reads, `TF001` therefore reports "may load up front" one level lower, and the scan shows how much of Claude Code's cold start is such schemas.
 
 `tokflame` is for the repository side: what a checkout puts into every agent's context before the first message, a CI gate on that number, and a diff per pull request.
 
@@ -216,7 +219,7 @@ Diagnostics (27 findings)
 
 | Rule | Default Severity | What It Catches |
 | :--- | :---: | :--- |
-| **`TF001`** | `WARNING` / `ERROR` | **Eager MCP Schema Explosion:** Single MCP server injects `>=2,500` / `>=5,000` tokens of eager JSON Schema before Turn 1. |
+| **`TF001`** | `WARNING` / `ERROR` | **Eager MCP Schema Explosion:** Single MCP server injects `>=2,500` / `>=5,000` tokens of eager JSON Schema before Turn 1. For a server only Claude Code reads (`.mcp.json`), it is one level lower (`INFO` / `WARNING`) and reclaims nothing, because Claude Code's tool search loads MCP schemas only when a tool is used, by default on supported models. |
 | **`TF002`** | `WARNING` / `INFO` | **Duplicate Cross-Agent Instructions:** `>=40%` 4-gram Jaccard overlap across instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, ...). A `WARNING` with wasted tokens when one agent loads both files; an `INFO` with no token cost when each file goes to a different agent (the copies only risk drifting apart). |
 | **`TF003`** | `WARNING` | **Cache-Busting Dynamic Prefix:** Live timestamps (`2026-...T...`), `{{NOW}}` macros, or `$(date)` / `$(git rev-parse)` inside static rules/schemas. |
 | **`TF004`** | `INFO` | **Unbounded Tool Output Contract:** Search/list/log MCP tools missing `limit`, `maxResults`, `maxChars`, or `cursor` bounds. |

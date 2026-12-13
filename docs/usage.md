@@ -75,6 +75,7 @@ The cold start is counted **per agent**, because an agent never loads another ag
 - Cursor, Copilot, Windsurf and Cline are mapped from their rule files only; their skill and subagent features are not counted yet.
 - An `@path` import is counted once, for the agents that load the importing file, and only when the file is inside the workspace. `@` inside code spans and code blocks is ignored.
 - Servers switched off in their config (`enabled = false`, `"enabled": false`, `"disabled": true`) are skipped.
+- Claude Code's tool search loads MCP tool schemas only when a tool is used, by default on supported models. Its `.mcp.json` servers still count in its cold start, because they load up front when tool search is off or unavailable; the `May Defer` line (`agent_deferrable_mcp_tokens` in JSON) shows how much of that count it is, and `TF001` reports those servers one level lower with no reclaimable tokens.
 
 ---
 

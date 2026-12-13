@@ -114,6 +114,8 @@ class ScanReport:
     surface_totals: dict[str, int] = field(default_factory=dict)
     # Eager tokens each detected agent loads at session start; empty when no agent was recognized
     agent_cold_start: dict[str, int] = field(default_factory=dict)
+    # Part of an agent's cold start that is MCP schemas its tool search may load only on demand
+    deferrable_mcp_tokens: dict[str, int] = field(default_factory=dict)
     unmeasured_mcp_servers: list[str] = field(default_factory=list)
     suppressed_count: int = 0
     config_source: str = ""
@@ -197,6 +199,7 @@ class ScanReport:
                 "surface_totals": self.surface_totals,
                 "workspace_total_tokens": self.workspace_total_tokens,
                 "agent_cold_start_tokens": self.agent_cold_start,
+                "agent_deferrable_mcp_tokens": self.deferrable_mcp_tokens,
                 "unmeasured_mcp_servers": self.unmeasured_mcp_servers,
                 "suppressed_findings": self.suppressed_count,
                 "config_source": self.config_source,

@@ -13,6 +13,7 @@ from tokflame.agents import (
     AGENT_IDS,
     IMPORT_CAPABLE_NAMES,
     SHARED,
+    defers_mcp_tools,
     description_file_info,
     import_targets,
     is_mcp_config,
@@ -295,6 +296,8 @@ def analyze_workspace_files(
     # 3. MCP servers from every agent's config, with live probes > inline tools > snapshots
     unmeasured: list[str] = []
     seen_servers: set[str] = set()
+    # MCP schema tokens inside each agent's cold start that its tool search may load on demand
+    deferrable: dict[str, int] = {}
     for entry in list_mcp_servers(files):
         srv_def = entry.definition
         seen_servers.add(entry.name)
@@ -319,6 +322,9 @@ def analyze_workspace_files(
         targets.extend(srv_targets)
         targets.append(_server_config_target(entry.config_path, entry.name, srv_def))
         ledger.add(entry.location, srv_node.total_tokens, entry.agents)
+        if srv_node.total_tokens and defers_mcp_tools(entry.agents):
+            for agent in entry.agents:
+                deferrable[agent] = deferrable.get(agent, 0) + srv_node.total_tokens
         if srv_node.meta.get("unprobed") and not srv_node.meta.get("lazy"):
             unmeasured.append(entry.location)
             targets.append(
@@ -377,6 +383,7 @@ def analyze_workspace_files(
         tokenizer_backend=active_tokenizer_backend(),
         surface_totals=surface_totals,
         agent_cold_start=agent_totals,
+        deferrable_mcp_tokens={a: t for a, t in deferrable.items() if a in agent_totals},
         unmeasured_mcp_servers=unmeasured,
         suppressed_count=len(all_findings) - len(diagnostics),
         config_source=cfg.source,

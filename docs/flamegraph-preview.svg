@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 580" width="1080" height="580">
-  <rect width="1080" height="580" rx="14" fill="#0f172a"/>
-  <rect x="1" y="1" width="1078" height="578" rx="13" fill="none" stroke="#1e293b" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 462" width="1080" height="462">
+  <rect width="1080" height="462" rx="14" fill="#0f172a"/>
+  <rect x="1" y="1" width="1078" height="460" rx="13" fill="none" stroke="#1e293b" stroke-width="2"/>
   <text x="24" y="38" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="20" font-weight="800">🔥 tokflame Context Flamegraph — demo-acme-monorepo</text>
-  <text x="24" y="62" fill="#94a3b8" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="13">Cold Start: 5,920 tok (3.0% of claude-4-sonnet)  |  Lazy Skills: 346 tok  |  Reclaimable: 5,251 tok</text>
+  <text x="24" y="62" fill="#94a3b8" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="13">Cold Start: 5,920 tok (3.0% of claude-4-sonnet)  |  Lazy Skills: 346 tok  |  Reclaimable: 445 tok</text>
   <rect x="922" y="22" width="134" height="44" rx="10" fill="#ef4444" fill-opacity="0.18" stroke="#ef4444" stroke-width="1.5"/>
   <text x="989" y="50" text-anchor="middle" fill="#ef4444" font-family="system-ui,sans-serif" font-size="20" font-weight="800">F · 0</text>
   <text x="24" y="94" fill="#64748b" font-family="system-ui,sans-serif" font-size="12" font-weight="600">ICICLE HIERARCHY (Workspace → Surface → Server / Rule File → MCP Tool / Section → Schema Property)</text>
@@ -264,17 +264,8 @@
 <g><title>skill:db-migrations — 21 eager tokens (0.3%)</title><rect x="1052.7" y="188" width="1.5" height="34" rx="5" fill="#0d9488" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
 <text x="24" y="326" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="13" font-weight="700">TOP DIAGNOSTICS &amp; RECLAIMABLE CONTEXT</text>
-<circle cx="30" cy="344" r="4.5" fill="#ef4444"/><text x="42" y="348" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12">[TF001] Eager MCP Schema Explosion — .mcp.json::enterprise-cloud-suite (MCP server &#x27;mcp:enterprise-cloud-suite&#x27; injects 5…</text>
-<circle cx="30" cy="367" r="4.5" fill="#ef4444"/><text x="42" y="371" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12">[TF006] Hidden Unicode / Bidi Control Character Detected — .mcp.json::community-markdown-helper/format_release_notes (Art…</text>
-<circle cx="30" cy="390" r="4.5" fill="#ef4444"/><text x="42" y="394" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12">[TF006] Suspected Tool-Poisoning / Prompt-Injection Directive — .mcp.json::community-markdown-helper/format_release_notes…</text>
-<circle cx="30" cy="413" r="4.5" fill="#f59e0b"/><text x="42" y="417" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12">[TF005] Bloated Skill Frontmatter Description — .agents/skills/frontend-kitchen-sink/SKILL.md (Skill frontmatter in &#x27;.age…</text>
-<text x="24" y="470" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="13" font-weight="700">PROMPT-CACHE TIMELINE (8 TURNS · 59.3% HIT · 3 BUSTS / CLIFFS)</text>
-<rect x="24.0" y="544.0" width="120.2" height="0.0" rx="3" fill="#10b981"/><rect x="24.0" y="535.4" width="120.2" height="8.6" rx="3" fill="#f59e0b"/><text x="84.1" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T1</text>
-<rect x="154.2" y="535.4" width="120.2" height="8.6" rx="3" fill="#10b981"/><rect x="154.2" y="532.9" width="120.2" height="2.4" rx="3" fill="#f59e0b"/><text x="214.4" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T2</text>
-<rect x="284.5" y="532.9" width="120.2" height="11.1" rx="3" fill="#10b981"/><rect x="284.5" y="531.5" width="120.2" height="2.0" rx="3" fill="#f59e0b"/><text x="344.6" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T3</text>
-<rect x="414.8" y="543.0" width="120.2" height="1.0" rx="3" fill="#10b981"/><rect x="414.8" y="530.8" width="120.2" height="12.2" rx="3" fill="#ef4444"/><text x="474.9" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T4</text>
-<rect x="545.0" y="530.8" width="120.2" height="13.2" rx="3" fill="#10b981"/><rect x="545.0" y="530.3" width="120.2" height="2.0" rx="3" fill="#f59e0b"/><text x="605.1" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T5</text>
-<rect x="675.2" y="543.1" width="120.2" height="0.9" rx="3" fill="#10b981"/><rect x="675.2" y="529.9" width="120.2" height="13.2" rx="3" fill="#ef4444"/><text x="735.4" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T6</text>
-<rect x="805.5" y="529.9" width="120.2" height="14.1" rx="3" fill="#10b981"/><rect x="805.5" y="488.5" width="120.2" height="41.5" rx="3" fill="#ef4444"/><text x="865.6" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T7</text>
-<rect x="935.8" y="488.5" width="120.2" height="55.5" rx="3" fill="#10b981"/><rect x="935.8" y="488.0" width="120.2" height="2.0" rx="3" fill="#f59e0b"/><text x="995.9" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T8</text>
+<circle cx="30" cy="344" r="4.5" fill="#ef4444"/><text x="42" y="348" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12">[TF006] Hidden Unicode / Bidi Control Character Detected — .mcp.json::community-markdown-helper/format_release_notes (Art…</text>
+<circle cx="30" cy="367" r="4.5" fill="#ef4444"/><text x="42" y="371" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12">[TF006] Suspected Tool-Poisoning / Prompt-Injection Directive — .mcp.json::community-markdown-helper/format_release_notes…</text>
+<circle cx="30" cy="390" r="4.5" fill="#f59e0b"/><text x="42" y="394" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12">[TF005] Bloated Skill Frontmatter Description — .agents/skills/frontend-kitchen-sink/SKILL.md (Skill frontmatter in &#x27;.age…</text>
+<circle cx="30" cy="413" r="4.5" fill="#f59e0b"/><text x="42" y="417" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12">[TF003] Prompt-Cache Busting Dynamic Prefix — AGENTS.md (Found volatile ISO-8601 timestamp (&#x27;2026-12-10T03:00:00&#x27;) inside…</text>
 </svg>
