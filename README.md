@@ -164,28 +164,28 @@ tokflame v0.1.0 — Workspace Cold-Start Context Profile
 ==========================================================================
 Workspace       : demo-acme-monorepo
 Model Profile   : claude-4-sonnet (200,000 tok window | bpe-calibrated)
-Cold-Start Load : 6,296 tokens (3.15% of window before Turn 1, heaviest agent session)
-  copilot: 6,296 tokens
-  claude-code: 5,920 tokens
-  codex, opencode, cursor, windsurf, cline: 566 tokens
-  gemini-cli: 349 tokens
-May Defer       : 5,730 of claude-code's tokens are MCP schemas that tool search may load only when a tool is used
-Lazy Skill Pool : 346 tokens (deferred until triggered)
+Cold-Start Load : 6,315 tokens (3.16% of window before Turn 1, heaviest agent session)
+  copilot: 6,315 tokens
+  claude-code: 5,926 tokens
+  codex, opencode, cursor, windsurf, cline: 580 tokens
+  gemini-cli: 361 tokens
+May Defer       : 5,735 of claude-code's tokens are MCP schemas that tool search may load only when a tool is used
+Lazy Skill Pool : 351 tokens (deferred until triggered)
 Prefix Cost     : ~$1.89 uncached / $0.21 cached per 100 turns
-Reclaimable     : 5,251 tokens (~$1.58 uncached / $0.17 cached per 100 turns)
+Reclaimable     : 5,265 tokens (~$1.58 uncached / $0.17 cached per 100 turns)
 Health Score    : F (0/100)
 
 Diagnostics (27 findings)
 --------------------------------------------------------------------------
-  [TF001 ERROR] Eager MCP Schema Explosion [-4,806 tok]
+  [TF001 ERROR] Eager MCP Schema Explosion [-4,807 tok]
     Location : .mcp.json::enterprise-cloud-suite:1
   [TF006 ERROR] Hidden Unicode / Bidi Control Character Detected
     Location : .mcp.json::community-markdown-helper/format_release_notes:1
   [TF006 ERROR] Suspected Tool-Poisoning / Prompt-Injection Directive
     Location : .mcp.json::community-markdown-helper/format_release_notes:1
-  [TF005 WARNING] Bloated Skill Frontmatter Description [-228 tok]
+  [TF005 WARNING] Bloated Skill Frontmatter Description [-239 tok]
     Location : .agents/skills/frontend-kitchen-sink/SKILL.md:1
-  [TF003 WARNING] Prompt-Cache Busting Dynamic Prefix [-217 tok]
+  [TF003 WARNING] Prompt-Cache Busting Dynamic Prefix [-219 tok]
     Location : AGENTS.md:2
   [TF002 INFO] Duplicate Cross-Agent Rule Files
     Location : AGENTS.md <-> CLAUDE.md:1
@@ -254,7 +254,7 @@ Suppressed findings are counted in the report so they never disappear silently. 
 
 Zero mandatory dependencies means nothing else to download: tokflame runs offline in CI containers and on laptops, and starts in about 0.1–0.15 s once installed (measured on Linux).
 
-Without extra packages it **estimates** tokens: it splits text the way OpenAI's `o200k_base` tokenizer does before encoding, then prices each piece by what it is. Measured against tiktoken's `o200k_base` in CI, it is within about ±5% for rule files, `SKILL.md`, MCP tool schemas, Python, CJK text, hex ids and base64 taken together per type, and about 9% low for this repository's Markdown docs. Samples the estimator was not tuned on are reported separately, and CI fails if any content type drifts past ±12% ([details and how to rerun](docs/architecture.md#how-close-the-estimate-is)). For exact `o200k_base` counts, install `tiktoken` (`pip install "tokflame[exact] @ git+https://github.com/zz0813/tokflame"`, or `tokflame[exact]` from PyPI once released) and tokflame switches automatically. Claude and Gemini tokenizers are not public, so counts for those models are estimates either way.
+Without extra packages it **estimates** tokens: it splits text the way OpenAI's `o200k_base` tokenizer does before encoding, then prices each piece by what it is. Measured against tiktoken's `o200k_base` in CI, it is within about ±5% for rule files, `SKILL.md`, MCP tool schemas, Python, CJK text, hex ids and base64 taken together per type, and 5% to 8% low for this repository's Markdown docs, mostly because they repeat the name `tokflame`. Samples the estimator was not tuned on are reported separately, and CI fails if the total drifts past ±3% or a content type past ±10% (Markdown ±9%, Python ±4%) ([details and how to rerun](docs/architecture.md#how-close-the-estimate-is)). For exact `o200k_base` counts, install `tiktoken` (`pip install "tokflame[exact] @ git+https://github.com/zz0813/tokflame"`, or `tokflame[exact]` from PyPI once released) and tokflame switches automatically. Claude and Gemini tokenizers are not public, so counts for those models are estimates either way.
 </details>
 
 <details>

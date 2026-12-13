@@ -49,20 +49,20 @@ flowchart LR
 
 ### How close the estimate is
 
-`scripts/tokenizer_accuracy.py` compares the default estimator with `o200k_base` on this repository's docs and Python source, the demo workspace's rule files, `SKILL.md` files and MCP tool schemas, and fixed CJK, hex and base64 samples. The estimator's constants were chosen on part of these samples; the rest (`tests/*.py`, four of the CJK passages, the hex ids) were not used for tuning and appear in their own "(held out)" rows. CI runs it on every pull request, writes the table to the job summary (`Token Estimate Accuracy`) and fails if any row passes ±12% or the total passes ±5%. Result on 2026-12-13 (positive = tokflame counts more than `o200k_base`):
+`scripts/tokenizer_accuracy.py` compares the default estimator with `o200k_base` on this repository's docs and Python source, the demo workspace's rule files, `SKILL.md` files and MCP tool schemas, and fixed CJK, hex and base64 samples. The estimator's constants were chosen on part of these samples; the rest (`tests/*.py`, four of the CJK passages, the hex ids) were not used for tuning and appear in their own "(held out)" rows. CI runs it on every pull request, writes the table to the job summary (`Token Estimate Accuracy`) and fails if the total passes ±3% or any row passes ±10%, with tighter limits for Markdown (±9%), Python (±4%) and MCP schemas (±6%), held-out rows included. `--breakdown CATEGORY` adds exact vs estimated tokens per piece kind and word or punctuation shape, which is how the constants are chosen. Result on 2026-12-13 (positive = tokflame counts more than `o200k_base`):
 
 | Content | Tuned on | Held out |
 | :--- | ---: | ---: |
-| Agent rule files and `SKILL.md` | −2.2% | |
-| MCP tool schemas (JSON) | +3.0% | |
-| Markdown docs | −9.4% | |
-| Python source | −1.6% | −2.2% |
-| CJK text (zh-Hant, zh-Hans, Japanese, Korean) | +3.1% | −4.5% |
-| Hex hashes and UUIDs | | −2.6% |
+| Agent rule files and `SKILL.md` | −0.7% | |
+| MCP tool schemas (JSON) | +3.5% | |
+| Markdown docs | −7.5% | −4.8% |
+| Python source | −0.3% | −1.3% |
+| CJK text (zh-Hant, zh-Hans, Japanese, Korean) | +3.1% | −4.3% |
+| Hex hashes and UUIDs | | −3.3% |
 | Base64 blobs | −0.1% | |
-| All samples together | −2.1% | |
+| All samples together | −1.4% | |
 
-Single samples vary more: the worst held-out one is a Simplified Chinese passage at −11%. Markdown likely runs low partly because these docs repeat the name `tokflame`, which the estimator prices as one common word. Before this calibration (estimator in v0.1.0 as first committed), the same comparison gave MCP schemas +32%, rule files and Python +17%, CJK +63% and base64 −44%. This compares with OpenAI's encoding only; Claude and Gemini counts are not checked (Claude profiles multiply by an unmeasured 1.04).
+Single samples vary more: the worst held-out one is a Simplified Chinese passage at −11%. Markdown still runs low mostly because these docs repeat the name `tokflame` about 400 times, which `o200k_base` splits into three tokens and the estimator, which has no vocabulary, prices as one or two; that name alone is about 2.5 points of the −7.5%. Held-out Markdown is `CONTRIBUTING.md` and the design notes under `docs/superpowers/`. Words are priced by position and letter case: `o200k_base` splits ALL-CAPS words and identifier parts glued to a mark (`_usd`, `/docs`) sooner than ordinary words after a space. Before this calibration (estimator in v0.1.0 as first committed), the same comparison gave MCP schemas +32%, rule files and Python +17%, CJK +63% and base64 −44%. This compares with OpenAI's encoding only; Claude and Gemini counts are not checked (Claude profiles multiply by an unmeasured 1.04).
 
 ## 2. Eager vs. Lazy Progressive-Disclosure Accounting (`src/tokflame/scanner.py`)
 

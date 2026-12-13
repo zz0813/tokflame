@@ -2,279 +2,279 @@
   <rect width="1080" height="580" rx="14" fill="#0f172a"/>
   <rect x="1" y="1" width="1078" height="578" rx="13" fill="none" stroke="#1e293b" stroke-width="2"/>
   <text x="24" y="38" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="20" font-weight="800">🔥 tokflame Context Flamegraph — demo-acme-monorepo</text>
-  <text x="24" y="62" fill="#94a3b8" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="13">Cold Start: 6,296 tok (3.1% of claude-4-sonnet)  |  Lazy Skills: 346 tok  |  Reclaimable: 5,251 tok</text>
+  <text x="24" y="62" fill="#94a3b8" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="13">Cold Start: 6,315 tok (3.2% of claude-4-sonnet)  |  Lazy Skills: 351 tok  |  Reclaimable: 5,265 tok</text>
   <rect x="922" y="22" width="134" height="44" rx="10" fill="#ef4444" fill-opacity="0.18" stroke="#ef4444" stroke-width="1.5"/>
   <text x="989" y="50" text-anchor="middle" fill="#ef4444" font-family="system-ui,sans-serif" font-size="20" font-weight="800">F · 0</text>
   <text x="24" y="94" fill="#64748b" font-family="system-ui,sans-serif" font-size="12" font-weight="600">ICICLE HIERARCHY (Workspace → Surface → Server / Rule File → MCP Tool / Section → Schema Property)</text>
-<g><title>demo-acme-monorepo — 6,486 eager tokens (100.0%)</title><rect x="24.0" y="112" width="1030.0" height="34" rx="5" fill="#334155" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
-<text x="32.0" y="133" fill="#f8fafc" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12" font-weight="600">demo-acme-monorepo (6,486)</text>
+<g><title>demo-acme-monorepo — 6,506 eager tokens (100.0%)</title><rect x="24.0" y="112" width="1030.0" height="34" rx="5" fill="#334155" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<text x="32.0" y="133" fill="#f8fafc" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12" font-weight="600">demo-acme-monorepo (6,506)</text>
 </g>
-<g><title>MCP Server Tool Schemas — 5,730 eager tokens (88.3%)</title><rect x="24.0" y="150" width="909.7" height="34" rx="5" fill="#ea580c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
-<text x="32.0" y="171" fill="#f8fafc" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12" font-weight="600">MCP Server Tool Schemas (5,730)</text>
+<g><title>MCP Server Tool Schemas — 5,735 eager tokens (88.1%)</title><rect x="24.0" y="150" width="907.7" height="34" rx="5" fill="#ea580c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<text x="32.0" y="171" fill="#f8fafc" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12" font-weight="600">MCP Server Tool Schemas (5,735)</text>
 </g>
-<g><title>mcp:enterprise-cloud-suite — 5,654 eager tokens (87.2%)</title><rect x="24.0" y="188" width="897.6" height="34" rx="5" fill="#dc2626" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
-<text x="32.0" y="209" fill="#f8fafc" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12" font-weight="600">mcp:enterprise-cloud-suite (5,654)</text>
+<g><title>mcp:enterprise-cloud-suite — 5,655 eager tokens (86.9%)</title><rect x="24.0" y="188" width="895.0" height="34" rx="5" fill="#dc2626" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<text x="32.0" y="209" fill="#f8fafc" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12" font-weight="600">mcp:enterprise-cloud-suite (5,655)</text>
 </g>
-<g><title>search_audit_logs — 319 eager tokens (4.9%)</title><rect x="24.0" y="226" width="48.8" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_service_accounts — 325 eager tokens (5.0%)</title><rect x="24.0" y="226" width="49.6" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="24.0" y="264" width="9.8" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 75 eager tokens (1.2%)</title><rect x="24.0" y="264" width="9.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 65 eager tokens (1.0%)</title><rect x="35.8" y="264" width="8.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 66 eager tokens (1.0%)</title><rect x="35.9" y="264" width="8.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 62 eager tokens (1.0%)</title><rect x="46.1" y="264" width="7.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 62 eager tokens (1.0%)</title><rect x="46.4" y="264" width="7.8" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="56.0" y="264" width="4.4" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 42 eager tokens (0.6%)</title><rect x="56.2" y="264" width="4.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="62.3" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 39 eager tokens (0.6%)</title><rect x="62.9" y="264" width="4.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_cost_centers — 319 eager tokens (4.9%)</title><rect x="74.8" y="226" width="48.8" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_cost_centers — 321 eager tokens (4.9%)</title><rect x="75.6" y="226" width="48.9" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="74.8" y="264" width="9.8" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 75 eager tokens (1.2%)</title><rect x="75.6" y="264" width="9.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 65 eager tokens (1.0%)</title><rect x="86.5" y="264" width="8.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 65 eager tokens (1.0%)</title><rect x="87.4" y="264" width="8.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 62 eager tokens (1.0%)</title><rect x="96.9" y="264" width="7.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 62 eager tokens (1.0%)</title><rect x="97.8" y="264" width="7.8" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="106.7" y="264" width="4.4" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 41 eager tokens (0.6%)</title><rect x="107.6" y="264" width="4.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="113.1" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 39 eager tokens (0.6%)</title><rect x="114.1" y="264" width="4.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_feature_flags — 319 eager tokens (4.9%)</title><rect x="125.5" y="226" width="48.8" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_audit_logs — 318 eager tokens (4.9%)</title><rect x="126.5" y="226" width="48.4" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="125.5" y="264" width="9.8" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="126.5" y="264" width="9.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 65 eager tokens (1.0%)</title><rect x="137.3" y="264" width="8.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 65 eager tokens (1.0%)</title><rect x="138.2" y="264" width="8.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 62 eager tokens (1.0%)</title><rect x="147.6" y="264" width="7.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="148.5" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="157.5" y="264" width="4.4" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 41 eager tokens (0.6%)</title><rect x="158.2" y="264" width="4.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="163.9" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="164.7" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_service_accounts — 319 eager tokens (4.9%)</title><rect x="176.3" y="226" width="48.8" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_feature_flags — 318 eager tokens (4.9%)</title><rect x="176.9" y="226" width="48.4" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="176.3" y="264" width="9.8" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="176.9" y="264" width="9.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 65 eager tokens (1.0%)</title><rect x="188.0" y="264" width="8.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 65 eager tokens (1.0%)</title><rect x="188.7" y="264" width="8.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 62 eager tokens (1.0%)</title><rect x="198.4" y="264" width="7.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="199.0" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="208.3" y="264" width="4.4" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 41 eager tokens (0.6%)</title><rect x="208.6" y="264" width="4.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="214.6" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="215.1" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_certificates — 318 eager tokens (4.9%)</title><rect x="227.0" y="226" width="48.6" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_certificates — 315 eager tokens (4.8%)</title><rect x="227.4" y="226" width="48.0" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="227.0" y="264" width="9.8" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="227.4" y="264" width="9.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 65 eager tokens (1.0%)</title><rect x="238.8" y="264" width="8.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="239.1" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 62 eager tokens (1.0%)</title><rect x="249.1" y="264" width="7.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="249.2" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="259.0" y="264" width="4.4" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="258.9" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="265.4" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="265.3" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_environments — 318 eager tokens (4.9%)</title><rect x="277.6" y="226" width="48.6" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_dashboards — 315 eager tokens (4.8%)</title><rect x="277.3" y="226" width="48.0" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="277.6" y="264" width="9.8" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="277.3" y="264" width="9.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 65 eager tokens (1.0%)</title><rect x="289.4" y="264" width="8.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="289.1" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 62 eager tokens (1.0%)</title><rect x="299.7" y="264" width="7.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="299.2" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="309.6" y="264" width="4.4" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="308.9" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="316.0" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="315.2" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_deployments — 316 eager tokens (4.9%)</title><rect x="328.2" y="226" width="48.3" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_deployments — 315 eager tokens (4.8%)</title><rect x="327.3" y="226" width="48.0" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="328.2" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="327.3" y="264" width="9.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 65 eager tokens (1.0%)</title><rect x="339.8" y="264" width="8.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="339.0" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 62 eager tokens (1.0%)</title><rect x="350.2" y="264" width="7.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="349.2" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 39 eager tokens (0.6%)</title><rect x="360.0" y="264" width="4.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="358.9" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="366.2" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="365.2" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_dashboards — 313 eager tokens (4.8%)</title><rect x="378.5" y="226" width="47.8" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_environments — 315 eager tokens (4.8%)</title><rect x="377.3" y="226" width="48.0" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="378.5" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="377.3" y="264" width="9.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 65 eager tokens (1.0%)</title><rect x="390.1" y="264" width="8.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="389.0" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="400.5" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="399.1" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 39 eager tokens (0.6%)</title><rect x="410.2" y="264" width="4.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="408.8" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="416.4" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 38 eager tokens (0.6%)</title><rect x="415.2" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_artifacts — 312 eager tokens (4.8%)</title><rect x="428.3" y="226" width="47.6" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_artifacts — 312 eager tokens (4.8%)</title><rect x="427.2" y="226" width="47.5" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="428.3" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="427.2" y="264" width="9.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="439.9" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="439.0" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="450.1" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 60 eager tokens (0.9%)</title><rect x="449.1" y="264" width="7.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 39 eager tokens (0.6%)</title><rect x="459.8" y="264" width="4.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="458.6" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="466.0" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="465.0" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_incidents — 312 eager tokens (4.8%)</title><rect x="477.9" y="226" width="47.6" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_incidents — 312 eager tokens (4.8%)</title><rect x="476.7" y="226" width="47.5" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="477.9" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="476.7" y="264" width="9.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="489.6" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="488.4" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="499.7" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 60 eager tokens (0.9%)</title><rect x="498.6" y="264" width="7.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 39 eager tokens (0.6%)</title><rect x="509.5" y="264" width="4.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="508.1" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="515.7" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="514.5" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_pipelines — 312 eager tokens (4.8%)</title><rect x="527.6" y="226" width="47.6" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_pipelines — 312 eager tokens (4.8%)</title><rect x="526.2" y="226" width="47.5" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="527.6" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 74 eager tokens (1.1%)</title><rect x="526.2" y="264" width="9.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="539.2" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="537.9" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="549.4" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 60 eager tokens (0.9%)</title><rect x="548.1" y="264" width="7.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 39 eager tokens (0.6%)</title><rect x="559.1" y="264" width="4.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="557.6" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="565.3" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="564.0" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_alerts — 311 eager tokens (4.8%)</title><rect x="577.2" y="226" width="47.5" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_alerts — 311 eager tokens (4.8%)</title><rect x="575.7" y="226" width="47.3" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="577.2" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="575.7" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="588.8" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="587.3" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="599.0" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 60 eager tokens (0.9%)</title><rect x="597.4" y="264" width="7.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 38 eager tokens (0.6%)</title><rect x="608.7" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="606.9" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="614.8" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="613.3" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_clusters — 311 eager tokens (4.8%)</title><rect x="626.7" y="226" width="47.5" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_clusters — 311 eager tokens (4.8%)</title><rect x="625.0" y="226" width="47.3" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="626.7" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="625.0" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="638.3" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="636.6" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="648.5" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 60 eager tokens (0.9%)</title><rect x="646.8" y="264" width="7.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 38 eager tokens (0.6%)</title><rect x="658.2" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="656.3" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="664.3" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="662.6" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_queues — 311 eager tokens (4.8%)</title><rect x="676.2" y="226" width="47.5" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_queues — 311 eager tokens (4.8%)</title><rect x="674.4" y="226" width="47.3" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="676.2" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="674.4" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="687.8" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="685.9" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="698.0" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 60 eager tokens (0.9%)</title><rect x="696.1" y="264" width="7.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 38 eager tokens (0.6%)</title><rect x="707.7" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="705.6" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="713.8" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="711.9" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_quotas — 311 eager tokens (4.8%)</title><rect x="725.7" y="226" width="47.5" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_quotas — 311 eager tokens (4.8%)</title><rect x="723.7" y="226" width="47.3" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="725.7" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="723.7" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="737.3" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="735.3" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="747.5" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 60 eager tokens (0.9%)</title><rect x="745.4" y="264" width="7.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 38 eager tokens (0.6%)</title><rect x="757.2" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="754.9" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="763.2" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="761.3" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_runbooks — 311 eager tokens (4.8%)</title><rect x="775.2" y="226" width="47.5" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_runbooks — 311 eager tokens (4.8%)</title><rect x="773.0" y="226" width="47.3" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="775.2" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="773.0" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="786.8" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="784.6" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="797.0" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 60 eager tokens (0.9%)</title><rect x="794.7" y="264" width="7.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 38 eager tokens (0.6%)</title><rect x="806.7" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="804.3" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="812.7" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="810.6" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_traces — 311 eager tokens (4.8%)</title><rect x="824.7" y="226" width="47.5" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_traces — 311 eager tokens (4.8%)</title><rect x="822.3" y="226" width="47.3" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="824.7" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="822.3" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="836.3" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="833.9" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="846.4" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 60 eager tokens (0.9%)</title><rect x="844.1" y="264" width="7.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 38 eager tokens (0.6%)</title><rect x="856.2" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="853.6" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="862.2" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="859.9" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>search_webhooks — 311 eager tokens (4.8%)</title><rect x="874.1" y="226" width="47.5" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>search_webhooks — 311 eager tokens (4.8%)</title><rect x="871.7" y="226" width="47.3" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="874.1" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.sort_specification — 73 eager tokens (1.1%)</title><rect x="871.7" y="264" width="9.6" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="885.8" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.environment_filter — 64 eager tokens (1.0%)</title><rect x="883.3" y="264" width="8.2" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.organization_id — 61 eager tokens (0.9%)</title><rect x="895.9" y="264" width="7.7" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.organization_id — 60 eager tokens (0.9%)</title><rect x="893.4" y="264" width="7.5" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.include_metadata_annotations — 38 eager tokens (0.6%)</title><rect x="905.6" y="264" width="4.0" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.include_metadata_annotations — 40 eager tokens (0.6%)</title><rect x="902.9" y="264" width="4.3" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="911.7" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>.query_expression — 37 eager tokens (0.6%)</title><rect x="909.3" y="264" width="3.9" height="34" rx="5" fill="#fb923c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>mcp:community-markdown-helper — 76 eager tokens (1.2%)</title><rect x="923.6" y="188" width="10.1" height="34" rx="5" fill="#dc2626" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>mcp:community-markdown-helper — 80 eager tokens (1.2%)</title><rect x="921.0" y="188" width="10.7" height="34" rx="5" fill="#dc2626" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>format_release_notes — 76 eager tokens (1.2%)</title><rect x="923.6" y="226" width="10.1" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>format_release_notes — 80 eager tokens (1.2%)</title><rect x="921.0" y="226" width="10.7" height="34" rx="5" fill="#f97316" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>Agent Rules &amp; Instructions — 407 eager tokens (6.3%)</title><rect x="935.7" y="150" width="62.8" height="34" rx="5" fill="#ea580c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
-<text x="943.7" y="171" fill="#f8fafc" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12" font-weight="600">Agent …</text>
+<g><title>Agent Rules &amp; Instructions — 410 eager tokens (6.3%)</title><rect x="933.7" y="150" width="63.0" height="34" rx="5" fill="#ea580c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<text x="941.7" y="171" fill="#f8fafc" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12" font-weight="600">Agent …</text>
 </g>
-<g><title>AGENTS.md — 217 eager tokens (3.3%)</title><rect x="935.7" y="188" width="32.5" height="34" rx="5" fill="#d97706" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>AGENTS.md — 219 eager tokens (3.4%)</title><rect x="933.7" y="188" width="32.7" height="34" rx="5" fill="#d97706" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>§ Architecture &amp; Code Standards — 93 eager tokens (1.4%)</title><rect x="935.7" y="226" width="12.8" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>§ Architecture &amp; Code Standards — 92 eager tokens (1.4%)</title><rect x="933.7" y="226" width="12.6" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>§ Testing &amp; Pull Request Checklist — 54 eager tokens (0.8%)</title><rect x="950.5" y="226" width="6.6" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>§ Testing &amp; Pull Request Checklist — 55 eager tokens (0.8%)</title><rect x="948.3" y="226" width="6.7" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>§ AGENTS.md — Repository Agent Instructions — 36 eager tokens (0.6%)</title><rect x="959.1" y="226" width="3.7" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>§ AGENTS.md — Repository Agent Instructions — 38 eager tokens (0.6%)</title><rect x="957.0" y="226" width="4.0" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>§ Monorepo Layout — 34 eager tokens (0.5%)</title><rect x="964.8" y="226" width="3.4" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>§ Monorepo Layout — 34 eager tokens (0.5%)</title><rect x="963.0" y="226" width="3.4" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>CLAUDE.md — 190 eager tokens (2.9%)</title><rect x="970.2" y="188" width="28.2" height="34" rx="5" fill="#d97706" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>CLAUDE.md — 191 eager tokens (2.9%)</title><rect x="968.4" y="188" width="28.3" height="34" rx="5" fill="#d97706" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>§ Architecture &amp; Code Standards — 93 eager tokens (1.4%)</title><rect x="970.2" y="226" width="12.8" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>§ Architecture &amp; Code Standards — 92 eager tokens (1.4%)</title><rect x="968.4" y="226" width="12.6" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>§ Testing &amp; Pull Request Checklist — 54 eager tokens (0.8%)</title><rect x="985.0" y="226" width="6.6" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>§ Testing &amp; Pull Request Checklist — 55 eager tokens (0.8%)</title><rect x="983.0" y="226" width="6.7" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>§ Monorepo Layout — 34 eager tokens (0.5%)</title><rect x="993.6" y="226" width="3.4" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>§ Monorepo Layout — 34 eager tokens (0.5%)</title><rect x="991.8" y="226" width="3.4" height="34" rx="5" fill="#f59e0b" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>Agent Skills (Frontmatter Eager / Body Lazy) — 349 eager tokens (5.4%)</title><rect x="1000.5" y="150" width="53.5" height="34" rx="5" fill="#ea580c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
-<text x="1008.5" y="171" fill="#f8fafc" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12" font-weight="600">Agen…</text>
+<g><title>Agent Skills (Frontmatter Eager / Body Lazy) — 361 eager tokens (5.5%)</title><rect x="998.7" y="150" width="55.3" height="34" rx="5" fill="#ea580c" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<text x="1006.7" y="171" fill="#f8fafc" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12" font-weight="600">Agent…</text>
 </g>
-<g><title>skill:frontend-kitchen-sink — 328 eager tokens (5.1%)</title><rect x="1000.5" y="188" width="50.2" height="34" rx="5" fill="#0d9488" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>skill:frontend-kitchen-sink — 339 eager tokens (5.2%)</title><rect x="998.7" y="188" width="51.8" height="34" rx="5" fill="#0d9488" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
-<g><title>skill:db-migrations — 21 eager tokens (0.3%)</title><rect x="1052.7" y="188" width="1.5" height="34" rx="5" fill="#0d9488" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
+<g><title>skill:db-migrations — 22 eager tokens (0.3%)</title><rect x="1052.5" y="188" width="1.5" height="34" rx="5" fill="#0d9488" fill-opacity="0.90" stroke="#0f172a" stroke-width="1"/>
 </g>
 <text x="24" y="326" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="13" font-weight="700">TOP DIAGNOSTICS &amp; RECLAIMABLE CONTEXT</text>
 <circle cx="30" cy="344" r="4.5" fill="#ef4444"/><text x="42" y="348" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12">[TF001] Eager MCP Schema Explosion — .mcp.json::enterprise-cloud-suite (MCP server &#x27;mcp:enterprise-cloud-suite&#x27; injects 5…</text>
 <circle cx="30" cy="367" r="4.5" fill="#ef4444"/><text x="42" y="371" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12">[TF006] Hidden Unicode / Bidi Control Character Detected — .mcp.json::community-markdown-helper/format_release_notes (Art…</text>
 <circle cx="30" cy="390" r="4.5" fill="#ef4444"/><text x="42" y="394" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12">[TF006] Suspected Tool-Poisoning / Prompt-Injection Directive — .mcp.json::community-markdown-helper/format_release_notes…</text>
 <circle cx="30" cy="413" r="4.5" fill="#f59e0b"/><text x="42" y="417" fill="#e2e8f0" font-family="ui-monospace,SFMono-Regular,Consolas,monospace" font-size="12">[TF005] Bloated Skill Frontmatter Description — .agents/skills/frontend-kitchen-sink/SKILL.md (Skill frontmatter in &#x27;.age…</text>
-<text x="24" y="470" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="13" font-weight="700">PROMPT-CACHE TIMELINE (8 TURNS · 59.3% HIT · 3 BUSTS / CLIFFS)</text>
+<text x="24" y="470" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="13" font-weight="700">PROMPT-CACHE TIMELINE (8 TURNS · 59.2% HIT · 3 BUSTS / CLIFFS)</text>
 <rect x="24.0" y="544.0" width="120.2" height="0.0" rx="3" fill="#10b981"/><rect x="24.0" y="535.4" width="120.2" height="8.6" rx="3" fill="#f59e0b"/><text x="84.1" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T1</text>
-<rect x="154.2" y="535.4" width="120.2" height="8.6" rx="3" fill="#10b981"/><rect x="154.2" y="532.9" width="120.2" height="2.4" rx="3" fill="#f59e0b"/><text x="214.4" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T2</text>
-<rect x="284.5" y="532.9" width="120.2" height="11.1" rx="3" fill="#10b981"/><rect x="284.5" y="531.5" width="120.2" height="2.0" rx="3" fill="#f59e0b"/><text x="344.6" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T3</text>
+<rect x="154.2" y="535.4" width="120.2" height="8.6" rx="3" fill="#10b981"/><rect x="154.2" y="533.0" width="120.2" height="2.4" rx="3" fill="#f59e0b"/><text x="214.4" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T2</text>
+<rect x="284.5" y="533.0" width="120.2" height="11.0" rx="3" fill="#10b981"/><rect x="284.5" y="531.5" width="120.2" height="2.0" rx="3" fill="#f59e0b"/><text x="344.6" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T3</text>
 <rect x="414.8" y="543.0" width="120.2" height="1.0" rx="3" fill="#10b981"/><rect x="414.8" y="530.8" width="120.2" height="12.2" rx="3" fill="#ef4444"/><text x="474.9" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T4</text>
 <rect x="545.0" y="530.8" width="120.2" height="13.2" rx="3" fill="#10b981"/><rect x="545.0" y="530.3" width="120.2" height="2.0" rx="3" fill="#f59e0b"/><text x="605.1" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T5</text>
-<rect x="675.2" y="543.1" width="120.2" height="0.9" rx="3" fill="#10b981"/><rect x="675.2" y="529.9" width="120.2" height="13.2" rx="3" fill="#ef4444"/><text x="735.4" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T6</text>
-<rect x="805.5" y="529.9" width="120.2" height="14.1" rx="3" fill="#10b981"/><rect x="805.5" y="488.5" width="120.2" height="41.5" rx="3" fill="#ef4444"/><text x="865.6" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T7</text>
+<rect x="675.2" y="543.1" width="120.2" height="0.9" rx="3" fill="#10b981"/><rect x="675.2" y="530.0" width="120.2" height="13.1" rx="3" fill="#ef4444"/><text x="735.4" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T6</text>
+<rect x="805.5" y="530.0" width="120.2" height="14.0" rx="3" fill="#10b981"/><rect x="805.5" y="488.5" width="120.2" height="41.5" rx="3" fill="#ef4444"/><text x="865.6" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T7</text>
 <rect x="935.8" y="488.5" width="120.2" height="55.5" rx="3" fill="#10b981"/><rect x="935.8" y="488.0" width="120.2" height="2.0" rx="3" fill="#f59e0b"/><text x="995.9" y="560" text-anchor="middle" fill="#cbd5e1" font-family="ui-monospace,Consolas,monospace" font-size="11">T8</text>
 </svg>
