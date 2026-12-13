@@ -112,7 +112,7 @@ class RebuildTimelineTests(unittest.TestCase):
             reqs = read_claude_requests(path)
         sonnet = get_model_profile("claude-4-sonnet")
         (rebuild,) = find_rebuilds(reqs, lambda _m: sonnet).rebuilds
-        self.assertTrue(rebuild.reason.startswith("prefix changed"))
+        self.assertTrue(rebuild.reason.startswith("whole prefix written again"))
         per_token = (sonnet.uncached_input_usd_per_m * 2.0 - sonnet.cached_input_usd_per_m) / 1e6
         self.assertAlmostEqual(rebuild.extra_cost_usd, rebuild.lost_tokens * per_token)
 

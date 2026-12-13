@@ -204,6 +204,14 @@ Diagnostics (27 findings)
 
 ---
 
+### Closest tools, and where each fits (checked December 2026)
+
+- **[mcp-context-cost](https://forum.cursor.com/t/mcp-context-cost-see-what-the-mcp-servers-in-your-cursor-config-cost-in-context-tokens-before-you-type-anything/170692)** (`npx mcp-context-cost audit`): starts the MCP servers in your Cursor, Claude Code, Claude Desktop, VS Code and Windsurf configs and counts their tool schemas per server and per tool. Use it if MCP servers are all you want to measure. `tokflame` also counts rule files, skills and `@` imports per agent, works from committed snapshots without starting servers in CI, and adds the security rules.
+- **[cachemiss](https://pypi.org/project/cachemiss/)** (PyPI): reads Claude Code transcripts and lists every prompt-cache rebuild with its reason and cost, including subagents, with a live `watch` mode. It goes further than `tokflame trace --latest`, which covers the main conversation only.
+- **Claude Code itself**: `/usage` shows the session's cache hit ratio and the likely cause of the last miss (2.1.260 and later), and tool search defers MCP tool schemas by default on supported models, so a large MCP server costs Claude Code less up front than its schema size. `TF001` measures the schema size; how much of it each agent loads up front differs by agent and setting.
+
+`tokflame` is for the repository side: what a checkout puts into every agent's context before the first message, a CI gate on that number, and a diff per pull request.
+
 ## Built-In Diagnostic Rules (`TF001`–`TF008`)
 
 | Rule | Default Severity | What It Catches |

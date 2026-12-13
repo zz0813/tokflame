@@ -203,7 +203,7 @@ def _reason(prev: RequestUsage, cur: RequestUsage, gap: float | None) -> str:
         return "conversation compacted"
     if cur.cache_read_tokens > 0:
         return f"prefix changed after the first {cur.cache_read_tokens:,} tokens"
-    return "prefix changed (system prompt, tools or an early message)"
+    return "whole prefix written again (tool list, system prompt, effort level or fast mode changed)"
 
 
 def find_rebuilds(

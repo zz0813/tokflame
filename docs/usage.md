@@ -137,7 +137,10 @@ For a Claude Code session, `--latest` also lists **cache rebuilds**: requests th
 - `cache expired`: the idle gap was longer than the cache lifetime (5 minutes, or 1 hour when the session writes 1-hour cache entries);
 - `model switched`: the request went to another model, which has its own cache;
 - `conversation compacted`: `/compact` (or auto-compaction) replaced the history;
-- `prefix changed`: none of the above; something early in the prompt changed (system prompt, tool list, an edited early message). When part of the prefix was still read, the row says how many tokens matched.
+- `prefix changed after the first N tokens`: none of the above, and only the first N tokens were still read from the cache;
+- `whole prefix written again`: none of the above, and nothing was read. Claude Code's prompt-caching page lists the usual causes: a changed tool list, system prompt, effort level (on some models) or fast mode.
+
+Claude Code 2.1.260 and later also show the likely cause of the last miss in `/usage`; this list covers every rebuild in the session after the fact.
 
 The first request of a session writes the prefix for the first time and is not counted. Only the main transcript is read, since subagents keep their own caches. `--format json` adds the same list under `cache_rebuilds`. Codex sessions get no list: their logs report cached input but not cache writes, so a rebuild can't be told apart from a prompt that was never cached.
 
