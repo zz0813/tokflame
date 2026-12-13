@@ -75,5 +75,5 @@ jobs:
         shell: bash  # bash -eo pipefail, so the script's exit code survives tee
         run: |
           python scripts/tokenizer_accuracy.py --format markdown --max-total-error 5 --max-category-error 12 \
-            --breakdown markdown-docs --breakdown "markdown-docs (held out)" \
+            --breakdown markdown-docs --breakdown "markdown-docs (held out)" --breakdown python-code \
             | tee -a "$GITHUB_STEP_SUMMARY"

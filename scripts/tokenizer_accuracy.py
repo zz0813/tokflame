@@ -249,6 +249,24 @@ def piece_class(piece: str) -> str:
     return "punctuation"
 
 
+def word_shape(piece: str) -> str | None:
+    """Position, letter case and length of an ASCII word piece ("mark lower 4-6"), else None."""
+    first = piece[0]
+    core = piece if first.isalpha() else piece[1:]
+    if not core or not core.isascii() or not core.isalpha():
+        return None
+    where = "bare" if first.isalpha() else ("space" if first == " " else "mark")
+    if core.isupper():
+        case = "UPPER" if len(core) > 1 else "Capital"
+    elif core[0].isupper():
+        case = "Capital"
+    else:
+        case = "lower"
+    n = len(core)
+    size = "1-3" if n <= 3 else "4-6" if n <= 6 else "7-9" if n <= 9 else "10+"
+    return f"{where} {case} {size}"
+
+
 def breakdown(samples: list[Sample], category: str, encode: Callable[[str], list[int]], top: int = 25) -> str:
     """Exact vs estimated tokens per pre-tokenizer piece kind, and the pieces off by the most.
 
@@ -258,6 +276,7 @@ def breakdown(samples: list[Sample], category: str, encode: Callable[[str], list
     """
     by_class: dict[str, list[float]] = {}
     by_piece: dict[str, list[float]] = {}
+    by_shape: dict[str, list[float]] = {}
     whole = 0
     for sample in samples:
         if sample.group != category:
@@ -272,6 +291,12 @@ def breakdown(samples: list[Sample], category: str, encode: Callable[[str], list
             row[0] += 1
             row[1] += est
             row[2] += exact
+            shape = word_shape(piece)
+            if shape:
+                srow = by_shape.setdefault(shape, [0, 0.0, 0])
+                srow[0] += 1
+                srow[1] += est
+                srow[2] += exact
             prow = by_piece.setdefault(piece, [0, 0.0, 0])
             prow[0] += 1
             prow[1] += est
@@ -281,6 +306,10 @@ def breakdown(samples: list[Sample], category: str, encode: Callable[[str], list
         lines.append(f"| {kind} | {n:,} | {exact:,} | {est:,.0f} | {est - exact:+,.0f} |")
     summed = sum(r[2] for r in by_class.values())
     lines += ["", f"pieces summed: {summed:,} o200k tokens; whole texts: {whole:,}", ""]
+    lines += ["| Word shape | Pieces | o200k_base | Estimate | Difference |", "|---|---|---|---|---|"]
+    for shape, (n, est, exact) in sorted(by_shape.items()):
+        lines.append(f"| {shape} | {n:,} | {exact:,} | {est:,.0f} | {est - exact:+,.0f} |")
+    lines.append("")
     lines += ["| Piece | Count | o200k_base each | Estimate each | Difference |", "|---|---|---|---|---|"]
     worst = sorted(by_piece.items(), key=lambda kv: -abs(kv[1][1] - kv[1][2]))[:top]
     for piece, (n, est, exact) in worst:

@@ -56,6 +56,14 @@ class TokenizerAccuracyScriptTests(unittest.TestCase):
         self.assertAlmostEqual(results[0].error_pct, (results[0].estimate - 20) * 5.0)
         self.assertIn("TOTAL", acc.render(results, "markdown"))
 
+    def test_word_shape(self) -> None:
+        self.assertEqual(acc.word_shape(" hello"), "space lower 4-6")
+        self.assertEqual(acc.word_shape("`AGENTS"), "mark UPPER 4-6")
+        self.assertEqual(acc.word_shape("Description"), "bare Capital 10+")
+        self.assertEqual(acc.word_shape("_mcp"), "mark lower 1-3")
+        self.assertIsNone(acc.word_shape("123"))
+        self.assertIsNone(acc.word_shape(" café"))
+
     def test_piece_class(self) -> None:
         self.assertEqual(acc.piece_class(" hello"), "word (after space)")
         self.assertEqual(acc.piece_class("hello"), "word (bare)")
