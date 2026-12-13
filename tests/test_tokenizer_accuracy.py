@@ -45,6 +45,7 @@ class TokenizerAccuracyScriptTests(unittest.TestCase):
         groups = {s.group for s in corpus}
         self.assertIn("python-code (held out)", groups)
         self.assertIn("cjk-text (held out)", groups)
+        self.assertIn("markdown-docs (held out)", groups)
 
     def test_measure_sums_and_error(self) -> None:
         corpus = [acc.Sample("a", "x", "hello world"), acc.Sample("a", "y", "foo bar baz")]
@@ -54,6 +55,24 @@ class TokenizerAccuracyScriptTests(unittest.TestCase):
         self.assertEqual(results[0].samples, 2)
         self.assertAlmostEqual(results[0].error_pct, (results[0].estimate - 20) * 5.0)
         self.assertIn("TOTAL", acc.render(results, "markdown"))
+
+    def test_piece_class(self) -> None:
+        self.assertEqual(acc.piece_class(" hello"), "word (after space)")
+        self.assertEqual(acc.piece_class("hello"), "word (bare)")
+        self.assertEqual(acc.piece_class("`name"), "word (after mark)")
+        self.assertEqual(acc.piece_class("123"), "digits")
+        self.assertEqual(acc.piece_class("\n\n"), "newlines")
+        self.assertEqual(acc.piece_class("  "), "spaces")
+        self.assertEqual(acc.piece_class(" |"), "punctuation")
+        self.assertEqual(acc.piece_class(" —"), "symbols non-ASCII")
+
+    def test_breakdown_lists_piece_kinds_and_worst_pieces(self) -> None:
+        corpus = [acc.Sample("md", "x", "| a | b |\n|---|---|\nSome words — 42.\n")]
+        table = acc.breakdown(corpus, "md", lambda text: list(range(max(1, len(text) // 3))))
+        self.assertIn("| punctuation |", table)
+        self.assertIn("| digits |", table)
+        self.assertIn("pieces summed", table)
+        self.assertIn("\\|", table)  # pipes inside a piece are escaped for Markdown tables
 
     def test_main_returns_2_without_tiktoken(self) -> None:
         try:

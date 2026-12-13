@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from tokflame.fixtures import build_demo_workspace_files
-from tokflame.tokenizer import count_tokens
+from tokflame.tokenizer import _PRETOKEN_RE, _estimate_plain, _han_rate, count_tokens
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -131,6 +131,13 @@ def build_corpus(repo_root: Path = REPO_ROOT) -> list[Sample]:
             rel = path.relative_to(repo_root).as_posix()
             samples.append(Sample("markdown-docs", rel, path.read_text(encoding="utf-8")))
 
+    # Not used to fit the estimator: CONTRIBUTING.md and the design notes under docs/superpowers.
+    held_out_md = [repo_root / "CONTRIBUTING.md", *sorted((repo_root / "docs" / "superpowers").rglob("*.md"))]
+    for path in held_out_md:
+        if path.is_file():
+            rel = path.relative_to(repo_root).as_posix()
+            samples.append(Sample("markdown-docs", rel, path.read_text(encoding="utf-8"), held_out=True))
+
     for path in sorted((repo_root / "src" / "tokflame").glob("*.py")):
         rel = path.relative_to(repo_root).as_posix()
         samples.append(Sample("python-code", rel, path.read_text(encoding="utf-8")))
@@ -220,7 +227,69 @@ def render(results: list[CategoryResult], fmt: str) -> str:
     return "\n".join(lines)
 
 
-def _load_encoder() -> Callable[[str], int] | None:
+def piece_class(piece: str) -> str:
+    """Kind of pre-tokenizer piece, for the `--breakdown` table."""
+    first = piece[0]
+    if first.isdigit():
+        return "digits"
+    if piece.isspace():
+        return "newlines" if ("\n" in piece or "\r" in piece) else "spaces"
+    core = piece if first.isalpha() else piece[1:]
+    if core and core[0].isalpha():
+        non_ascii = any(ord(ch) >= 128 for ch in core)
+        if first.isalpha():
+            kind = "word (bare)"
+        elif first == " ":
+            kind = "word (after space)"
+        else:
+            kind = "word (after mark)"
+        return kind + (" non-ASCII" if non_ascii else "")
+    if any(ord(ch) >= 128 for ch in piece):
+        return "symbols non-ASCII"
+    return "punctuation"
+
+
+def breakdown(samples: list[Sample], category: str, encode: Callable[[str], list[int]], top: int = 25) -> str:
+    """Exact vs estimated tokens per pre-tokenizer piece kind, and the pieces off by the most.
+
+    o200k_base encodes each pre-tokenizer piece on its own, so the exact count of a piece is
+    its count in the text, as long as tokflame's split matches the encoding's; the line
+    "pieces summed" vs "whole texts" shows whether it does.
+    """
+    by_class: dict[str, list[float]] = {}
+    by_piece: dict[str, list[float]] = {}
+    whole = 0
+    for sample in samples:
+        if sample.group != category:
+            continue
+        whole += len(encode(sample.text))
+        han = _han_rate(sample.text)
+        for match in _PRETOKEN_RE.finditer(sample.text):
+            piece = match.group(0)
+            exact = len(encode(piece))
+            est = _estimate_plain(piece, han)
+            row = by_class.setdefault(piece_class(piece), [0, 0.0, 0])
+            row[0] += 1
+            row[1] += est
+            row[2] += exact
+            prow = by_piece.setdefault(piece, [0, 0.0, 0])
+            prow[0] += 1
+            prow[1] += est
+            prow[2] += exact
+    lines = [f"Breakdown of {category}", "", "| Piece kind | Pieces | o200k_base | Estimate | Difference |", "|---|---|---|---|---|"]
+    for kind, (n, est, exact) in sorted(by_class.items(), key=lambda kv: -abs(kv[1][1] - kv[1][2])):
+        lines.append(f"| {kind} | {n:,} | {exact:,} | {est:,.0f} | {est - exact:+,.0f} |")
+    summed = sum(r[2] for r in by_class.values())
+    lines += ["", f"pieces summed: {summed:,} o200k tokens; whole texts: {whole:,}", ""]
+    lines += ["| Piece | Count | o200k_base each | Estimate each | Difference |", "|---|---|---|---|---|"]
+    worst = sorted(by_piece.items(), key=lambda kv: -abs(kv[1][1] - kv[1][2]))[:top]
+    for piece, (n, est, exact) in worst:
+        shown = json.dumps(piece, ensure_ascii=False).replace("|", "\\|")
+        lines.append(f"| `{shown}` | {n:,} | {exact / n:.2f} | {est / n:.2f} | {est - exact:+,.0f} |")
+    return "\n".join(lines)
+
+
+def _load_encoding() -> Callable[[str], list[int]] | None:
     try:
         import tiktoken  # type: ignore[import-not-found]
 
@@ -228,7 +297,7 @@ def _load_encoder() -> Callable[[str], int] | None:
     except Exception as exc:  # any failure means "cannot measure here"
         print(f"tiktoken o200k_base is not available: {exc}", file=sys.stderr)
         return None
-    return lambda text: len(enc.encode(text, disallowed_special=()))
+    return lambda text: list(enc.encode(text, disallowed_special=()))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -236,13 +305,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--format", choices=("text", "markdown"), default="text")
     parser.add_argument("--max-total-error", type=float, default=None, help="fail above this |%%| overall")
     parser.add_argument("--max-category-error", type=float, default=None, help="fail above this |%%| per category")
+    parser.add_argument(
+        "--breakdown",
+        metavar="CATEGORY",
+        action="append",
+        default=[],
+        help="also show exact vs estimated tokens per piece kind for this category (repeatable)",
+    )
     args = parser.parse_args(argv)
 
-    exact_count = _load_encoder()
-    if exact_count is None:
+    encode = _load_encoding()
+    if encode is None:
         return 2
-    results = measure(build_corpus(), exact_count)
+    corpus = build_corpus()
+    results = measure(corpus, lambda text: len(encode(text)))
     print(render(results, args.format))
+    for category in args.breakdown:
+        print()
+        print(breakdown(corpus, category, encode))
 
     failed = False
     total = total_error_pct(results)
