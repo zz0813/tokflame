@@ -64,6 +64,7 @@ class ProbeResult:
     tools: list[tuple[str, int]] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
     model: str = ""
+    raw_tools: list[dict[str, Any]] = field(default_factory=list)  # tools/list as served; not in to_dict
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize the probe result to a JSON-ready dictionary."""
@@ -340,6 +341,7 @@ def _score_probed_tools(
         tools=ranked_tools,
         diagnostics=schema_diags,
         model=profile.name,
+        raw_tools=list(tools),
     )
 
 

@@ -34,6 +34,14 @@ inputs:
     description: "Optional path to write a README context badge SVG (e.g. .github/tokflame-badge.svg)"
     required: false
     default: ""
+  probe-mcp:
+    description: >-
+      Set to "true" to start the stdio MCP servers named in the repo's agent configs and measure
+      their real tool schemas. This runs commands from the checked-out repo, so only enable it on
+      trusted branches (not on pull requests from forks). Default "false": committed
+      .tokflame/mcp/*.tools.json snapshots are used instead and unmeasured servers are reported.
+    required: false
+    default: "false"
 
 runs:
   using: "composite"
@@ -55,8 +63,11 @@ runs:
         TF_PATH: ${{ inputs.path }}
         TF_MODEL: ${{ inputs.model }}
         TF_SARIF_OUTPUT: ${{ inputs.sarif-output }}
+        TF_PROBE_MCP: ${{ inputs.probe-mcp }}
       run: |
-        tokflame scan "$TF_PATH" \
+        TF_PROBE_FLAG=""
+        if [ "$TF_PROBE_MCP" = "true" ]; then TF_PROBE_FLAG="--probe-mcp"; fi
+        tokflame scan "$TF_PATH" $TF_PROBE_FLAG \
           --model "$TF_MODEL" \
           --format sarif \
           --out "$TF_SARIF_OUTPUT"
@@ -69,8 +80,11 @@ runs:
         TF_PATH: ${{ inputs.path }}
         TF_MODEL: ${{ inputs.model }}
         TF_BADGE_OUTPUT: ${{ inputs.badge-output }}
+        TF_PROBE_MCP: ${{ inputs.probe-mcp }}
       run: |
-        tokflame badge "$TF_PATH" \
+        TF_PROBE_FLAG=""
+        if [ "$TF_PROBE_MCP" = "true" ]; then TF_PROBE_FLAG="--probe-mcp"; fi
+        tokflame badge "$TF_PATH" $TF_PROBE_FLAG \
           --model "$TF_MODEL" \
           --out "$TF_BADGE_OUTPUT"
 
@@ -82,8 +96,11 @@ runs:
         TF_MAX_COLD_TOKENS: ${{ inputs.max-cold-tokens }}
         TF_MIN_SCORE: ${{ inputs.min-score }}
         TF_FAIL_ON: ${{ inputs.fail-on }}
+        TF_PROBE_MCP: ${{ inputs.probe-mcp }}
       run: |
-        tokflame check "$TF_PATH" \
+        TF_PROBE_FLAG=""
+        if [ "$TF_PROBE_MCP" = "true" ]; then TF_PROBE_FLAG="--probe-mcp"; fi
+        tokflame check "$TF_PATH" $TF_PROBE_FLAG \
           --model "$TF_MODEL" \
           --max-cold-tokens "$TF_MAX_COLD_TOKENS" \
           --min-score "$TF_MIN_SCORE" \

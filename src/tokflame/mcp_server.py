@@ -25,7 +25,7 @@ MCP_PROTOCOL_VERSION = "2024-11-05"
 MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "tokflame_scan_workspace",
-        "description": "Profile cold-start context tokens, MCP schema bloat, and TF001-TF006 diagnostics for a workspace path (or 'demo').",
+        "description": "Profile cold-start context tokens, MCP schema bloat, and TF001-TF008 diagnostics for a workspace path (or 'demo').",
         "inputSchema": {
             "type": "object",
             "properties": {

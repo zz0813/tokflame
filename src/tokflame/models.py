@@ -112,9 +112,22 @@ class ScanReport:
     grade: str
     tokenizer_backend: str
     surface_totals: dict[str, int] = field(default_factory=dict)
+    # Eager tokens each detected agent loads at session start; empty when no agent was recognized
+    agent_cold_start: dict[str, int] = field(default_factory=dict)
+    unmeasured_mcp_servers: list[str] = field(default_factory=list)
+    suppressed_count: int = 0
+    config_source: str = ""
 
     @property
     def cold_start_tokens(self) -> int:
+        """Heaviest single agent session; agents never load each other's files."""
+        if self.agent_cold_start:
+            return max(self.agent_cold_start.values())
+        return self.root.total_tokens
+
+    @property
+    def workspace_total_tokens(self) -> int:
+        """Every eager item in the workspace summed across all agents."""
         return self.root.total_tokens
 
     @property
@@ -167,6 +180,11 @@ class ScanReport:
                 "uncached_100_turn_usd": self.cold_cost_per_100_turns_usd,
                 "cached_100_turn_usd": self.cached_cost_per_100_turns_usd,
                 "surface_totals": self.surface_totals,
+                "workspace_total_tokens": self.workspace_total_tokens,
+                "agent_cold_start_tokens": self.agent_cold_start,
+                "unmeasured_mcp_servers": self.unmeasured_mcp_servers,
+                "suppressed_findings": self.suppressed_count,
+                "config_source": self.config_source,
             },
             "diagnostics": [d.to_dict() for d in self.diagnostics],
             "tree": self.root.to_dict(),

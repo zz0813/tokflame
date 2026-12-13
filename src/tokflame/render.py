@@ -35,16 +35,29 @@ def render_scan_text(report: ScanReport, *, color: bool = True) -> str:
         "=" * 74,
         f"Workspace       : {c_bold}{report.workspace}{c_rst}",
         f"Model Profile   : {report.model.name} ({report.model.context_window:,} tok window | {report.tokenizer_backend})",
-        f"Cold-Start Load : {c_bold}{report.cold_start_tokens:,} tokens{c_rst} ({report.context_utilization_pct:.2f}% of window before Turn 1)",
-        f"Lazy Skill Pool : {report.lazy_pool_tokens:,} tokens (deferred until triggered)",
-        f"Reclaimable     : {c_yel}{report.reclaimable_tokens:,} tokens{c_rst} (~${report.cold_cost_per_100_turns_usd:.2f} uncached / ${report.cached_cost_per_100_turns_usd:.2f} cached per 100 turns)",
-        f"Health Score    : {grade_color}{c_bold}{report.grade} ({report.score}/100){c_rst}",
-        "",
-        f"{c_bold}Context Flame Breakdown (Eager Cold-Start Tokens){c_rst}",
-        "-" * 74,
+        f"Cold-Start Load : {c_bold}{report.cold_start_tokens:,} tokens{c_rst} ({report.context_utilization_pct:.2f}% of window before Turn 1{_heaviest_agent_note(report)})",
     ]
+    lines.extend(f"  {row}" for row in _agent_rows(report))
+    lines.extend(
+        [
+            f"Lazy Skill Pool : {report.lazy_pool_tokens:,} tokens (deferred until triggered)",
+            f"Reclaimable     : {c_yel}{report.reclaimable_tokens:,} tokens{c_rst} (~${report.cold_cost_per_100_turns_usd:.2f} uncached / ${report.cached_cost_per_100_turns_usd:.2f} cached per 100 turns)",
+            f"Health Score    : {grade_color}{c_bold}{report.grade} ({report.score}/100){c_rst}",
+        ]
+    )
+    if report.unmeasured_mcp_servers:
+        lines.append(f"Not Measured    : {c_yel}{_unmeasured_note(report)}{c_rst}")
+    if report.suppressed_count:
+        lines.append(f"Suppressed      : {_suppressed_note(report)}")
+    lines.extend(
+        [
+            "",
+            f"{c_bold}Context Flame Breakdown (Eager Cold-Start Tokens, all agents){c_rst}",
+            "-" * 74,
+        ]
+    )
 
-    total = max(1, report.cold_start_tokens)
+    total = max(1, report.workspace_total_tokens)
     if not report.root.children:
         lines.append("  (No agent rule files, skills, or MCP configurations detected)")
     else:
@@ -67,6 +80,44 @@ def render_scan_text(report: ScanReport, *, color: bool = True) -> str:
                 lines.append(f"    Fix      : {c_dim}{d.remediation}{c_rst}")
 
     return "\n".join(lines)
+
+
+def _heaviest_agent_note(report: ScanReport) -> str:
+    if len(report.agent_cold_start) < 2:
+        only = next(iter(report.agent_cold_start), "")
+        return f", {only}" if only else ""
+    return ", heaviest agent session"
+
+
+def _agent_groups(report: ScanReport) -> list[tuple[str, int]]:
+    """Agents that load exactly the same number of tokens share one row, heaviest first."""
+    if len(report.agent_cold_start) < 2:
+        return []
+    groups: dict[int, list[str]] = {}
+    for agent, tokens in report.agent_cold_start.items():
+        groups.setdefault(tokens, []).append(agent)
+    return [(", ".join(agents), tokens) for tokens, agents in sorted(groups.items(), key=lambda kv: -kv[0])]
+
+
+def _agent_rows(report: ScanReport) -> list[str]:
+    return [f"{agents}: {tokens:,} tokens" for agents, tokens in _agent_groups(report)]
+
+
+def _unmeasured_note(report: ScanReport) -> str:
+    count = len(report.unmeasured_mcp_servers)
+    names = ", ".join(loc.split("::", 1)[-1] for loc in report.unmeasured_mcp_servers[:4])
+    more = ", ..." if count > 4 else ""
+    plural = "server" if count == 1 else "servers"
+    return (
+        f"{count} MCP {plural} ({names}{more}) not counted; cold start is a lower bound. "
+        f"Run `tokflame snapshot`."
+    )
+
+
+def _suppressed_note(report: ScanReport) -> str:
+    plural = "finding" if report.suppressed_count == 1 else "findings"
+    source = report.config_source or "config"
+    return f"{report.suppressed_count} {plural} suppressed by {source}"
 
 
 def _append_text_tree(
@@ -190,11 +241,16 @@ def render_scan_markdown(report: ScanReport) -> str:
         "| Metric | Value |",
         "| :--- | ---: |",
         f"| **Cold-Start Context Load** | **{report.cold_start_tokens:,} tokens** ({report.context_utilization_pct:.2f}% of `{report.model.name}`) |",
+        *(f"| ↳ {agents} | {tokens:,} tokens |" for agents, tokens in _agent_groups(report)),
         f"| **Lazy Skill Body Pool** | {report.lazy_pool_tokens:,} tokens |",
         f"| **Reclaimable Bloat** | **{report.reclaimable_tokens:,} tokens** |",
         f"| **100-Turn Prefix Cost (Uncached / Cached)** | `${report.cold_cost_per_100_turns_usd:.2f}` / `${report.cached_cost_per_100_turns_usd:.2f}` |",
         "",
     ]
+    if report.unmeasured_mcp_servers:
+        lines.extend([f"> ⚠️ {_unmeasured_note(report)}", ""])
+    if report.suppressed_count:
+        lines.extend([f"_{_suppressed_note(report)}._", ""])
     if report.diagnostics:
         lines.extend(
             [
