@@ -77,7 +77,8 @@ def _mcp_tool_texts(files: dict[str, str]) -> list[Sample]:
         data: Any = json.loads(raw)
         for server, definition in sorted((data.get("mcpServers") or {}).items()):
             for tool in definition.get("tools") or []:
-                text = json.dumps(tool, ensure_ascii=False, separators=(",", ":"))
+                # Same serialization the scanner counts (scanner.py, json.dumps with default separators)
+                text = json.dumps(tool, ensure_ascii=False)
                 out.append(Sample("mcp-json-schema", f"{server}/{tool.get('name', '?')}", text))
     return out
 
