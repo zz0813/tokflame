@@ -247,10 +247,19 @@ The message is `<cold-start tokens> tok · <grade>`; the color follows the healt
 ## 8. Probing One MCP Server (`tokflame probe`)
 
 ```bash
-tokflame probe -- npx -y @modelcontextprotocol/server-filesystem@2.4.2 /tmp
-tokflame probe --name fs --timeout 60 --format json -- npx -y @modelcontextprotocol/server-filesystem@2.4.2 /tmp
+tokflame probe -- npx -y @modelcontextprotocol/server-filesystem@2.4.3 /tmp
+tokflame probe --name fs --timeout 60 --format json -- npx -y @modelcontextprotocol/server-filesystem@2.4.3 /tmp
 ```
 
 `probe` starts the command as a stdio MCP server, sends `initialize` and `tools/list` (following `nextCursor` pages), never calls a tool, and stops the process. The schema is scored exactly like `tokflame scan --probe-mcp`. Exit code 2 means the server did not answer `tools/list` in time. Running a server runs its code: probe only packages you would install anyway, or use the [leaderboard](leaderboard.md), which measures popular servers on isolated GitHub runners (`scripts/leaderboard/servers.json`, `.github/workflows/leaderboard.yml`).
+
+Measured with `probe` on 2026-12-13 (default estimator, `claude-4-sonnet` profile; tool schemas as each server returns them):
+
+| Server | Tools | Schema tokens | Largest tool | Findings |
+| :--- | ---: | ---: | :--- | :--- |
+| `@modelcontextprotocol/server-memory@2.2.3` | 9 | 1,807 | `search_nodes` (301) | none |
+| `@modelcontextprotocol/server-filesystem@2.4.3` | 16 | 2,912 | `edit_file` (415) | `TF001` warning (over 2,500 tokens), `TF004` on 4 tools with no output size limit |
+
+A probed server belongs to no agent, so its findings carry no agent-specific notes.
 
 To run the leaderboard workflow in your own fork, turn on *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests*. Without it the publish job pushes the `leaderboard/update` branch and fails with a hint, and you open the PR by hand. Locally, `python scripts/leaderboard/run.py measure --only-local` measures only tokflame's own server. Third-party packages run only on GitHub runners.
