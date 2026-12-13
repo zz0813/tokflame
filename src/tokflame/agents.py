@@ -1,7 +1,8 @@
 """Which coding agent loads which workspace file, and how each agent writes its MCP config.
 
-Paths are workspace-relative posix paths. An empty agent tuple means "unknown owner": the file
-is counted for every agent found in the workspace (see `SHARED`).
+The paths themselves live in `tokflame/data/agents.toml`. Paths are workspace-relative posix
+paths. An empty agent tuple means "unknown owner": the file is counted for every agent found in
+the workspace (see `SHARED`).
 """
 
 from __future__ import annotations
@@ -12,83 +13,66 @@ import re
 import tomllib
 from typing import Any
 
+from tokflame.datafiles import load_data_file, str_tuple
+
 SHARED = "*"
 
-AGENT_IDS: tuple[str, ...] = (
-    "claude-code",
-    "codex",
-    "gemini-cli",
-    "opencode",
-    "cursor",
-    "copilot",
-    "windsurf",
-    "cline",
-)
+_DATA = load_data_file("agents.toml")
+_FILE = "agents.toml"
+
+
+def _agents_of(value: object, where: str) -> tuple[str, ...]:
+    agents = str_tuple(value, where=f"{_FILE} {where}")
+    unknown = [a for a in agents if a not in AGENT_IDS]
+    if unknown:
+        raise ValueError(f"tokflame data file: {_FILE} {where} names unknown agents {unknown}")
+    return agents
+
+
+AGENT_IDS: tuple[str, ...] = str_tuple(_DATA["agents"]["ids"], where=f"{_FILE} agents.ids")
 
 # Root-level instruction files that the agent puts in context at session start.
 _EAGER_RULE_FILES: dict[str, tuple[str, ...]] = {
-    "AGENTS.md": ("codex", "opencode", "cursor", "copilot"),
-    "AGENTS.override.md": ("codex",),
-    ".codex/AGENTS.md": ("codex",),
-    ".codex/instructions.md": ("codex",),
-    "CLAUDE.md": ("claude-code",),
-    "CLAUDE.local.md": ("claude-code",),
-    ".claude/CLAUDE.md": ("claude-code",),
-    "GEMINI.md": ("gemini-cli",),
-    ".cursorrules": ("cursor",),
-    ".windsurfrules": ("windsurf",),
-    ".github/copilot-instructions.md": ("copilot",),
-    ".clinerules": ("cline",),
+    path: _agents_of(agents, f"eager_rule_files.{path}")
+    for path, agents in _DATA["eager_rule_files"].items()
 }
 
 # Rule-file folders: (prefix, allowed suffixes, agents)
-_RULE_DIRS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
-    (".cursor/rules/", (".mdc", ".md"), ("cursor",)),
-    (".windsurf/rules/", (".md",), ("windsurf",)),
-    (".github/instructions/", (".instructions.md",), ("copilot",)),
-    (".clinerules/", (".md",), ("cline",)),
+_RULE_DIRS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = tuple(
+    (
+        str(entry["prefix"]),
+        str_tuple(entry["suffixes"], where=f"{_FILE} rule_dirs.suffixes"),
+        _agents_of(entry["agents"], f"rule_dirs {entry['prefix']}"),
+    )
+    for entry in _DATA["rule_dirs"]
 )
 
 # Basenames that, in a subfolder, are only read once the agent works in that folder.
 _NESTED_RULE_NAMES: dict[str, tuple[str, ...]] = {
-    "AGENTS.md": _EAGER_RULE_FILES["AGENTS.md"],
-    "AGENTS.override.md": ("codex",),
-    "CLAUDE.md": ("claude-code",),
-    "CLAUDE.local.md": ("claude-code",),
-    "GEMINI.md": ("gemini-cli",),
+    name: _agents_of(agents, f"nested_rule_names.{name}")
+    for name, agents in _DATA["nested_rule_names"].items()
 }
 
 # Files whose `@path` mentions pull other files into context.
-IMPORT_CAPABLE_NAMES: frozenset[str] = frozenset({"CLAUDE.md", "CLAUDE.local.md", "GEMINI.md"})
-
-# Markdown files where only the frontmatter description is listed up front.
-_DESCRIPTION_DIRS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    (".claude/agents/", "agent", ("claude-code",)),
-    (".claude/commands/", "command", ("claude-code",)),
+IMPORT_CAPABLE_NAMES: frozenset[str] = frozenset(
+    str_tuple(_DATA["imports"]["capable_names"], where=f"{_FILE} imports.capable_names")
 )
 
-# Skill folders as documented by each agent (checked 2026-12-13):
-# Codex reads `.agents/skills`; Gemini CLI reads `.gemini/skills` and its alias
-# `.agents/skills`; OpenCode reads `.opencode/skills`, `.claude/skills` and `.agents/skills`.
-_SKILL_DIRS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    (".claude/skills/", ("claude-code", "opencode")),
-    (".agents/skills/", ("codex", "gemini-cli", "opencode")),
-    (".gemini/skills/", ("gemini-cli",)),
-    (".opencode/skills/", ("opencode",)),
-    (".opencode/skill/", ("opencode",)),
+# Markdown files where only the frontmatter description is listed up front.
+_DESCRIPTION_DIRS: tuple[tuple[str, str, tuple[str, ...]], ...] = tuple(
+    (str(e["prefix"]), str(e["kind"]), _agents_of(e["agents"], f"description_dirs {e['prefix']}"))
+    for e in _DATA["description_dirs"]
+)
+
+# Skill folders as documented by each agent; see the comments in data/agents.toml.
+_SKILL_DIRS: tuple[tuple[str, tuple[str, ...]], ...] = tuple(
+    (str(e["prefix"]), _agents_of(e["agents"], f"skill_dirs {e['prefix']}"))
+    for e in _DATA["skill_dirs"]
 )
 
 MCP_CONFIG_FILES: dict[str, tuple[str, ...]] = {
-    ".mcp.json": ("claude-code",),
-    ".cursor/mcp.json": ("cursor",),
-    ".vscode/mcp.json": ("copilot",),
-    ".codex/config.toml": ("codex",),
-    ".codex/mcp.json": ("codex",),
-    ".gemini/settings.json": ("gemini-cli",),
-    "opencode.json": ("opencode",),
-    "opencode.jsonc": ("opencode",),
-    "mcp.json": (),
-    "claude_desktop_config.json": (),
+    path: _agents_of(agents, f"mcp_config_files.{path}")
+    for path, agents in _DATA["mcp_config_files"].items()
 }
 
 

@@ -11,206 +11,59 @@ import math
 import re
 from typing import Any
 
+from tokflame.datafiles import load_data_file
 from tokflame.models import ModelProfile
 
+# Model prices and context windows live in data/models.toml.
+_MODELS_DATA = load_data_file("models.toml")
+_PROFILE_KEYS = {
+    "context_window": "context_window",
+    "input": "uncached_input_usd_per_m",
+    "cached_input": "cached_input_usd_per_m",
+    "output": "output_usd_per_m",
+    "chars_per_token_prose": "chars_per_token_prose",
+    "chars_per_token_code": "chars_per_token_code",
+    "long_prompt_threshold": "long_prompt_threshold",
+    "long_input": "long_uncached_input_usd_per_m",
+    "long_cached_input": "long_cached_input_usd_per_m",
+    "long_output": "long_output_usd_per_m",
+}
+
+
+def _profile_from_data(section: str, name: str, entry: dict[str, Any]) -> ModelProfile:
+    unknown = sorted(set(entry) - set(_PROFILE_KEYS))
+    if unknown:
+        raise ValueError(f"tokflame data file: models.toml [{section}.{name}] has unknown keys {unknown}")
+    values: dict[str, Any] = {_PROFILE_KEYS[k]: v for k, v in entry.items()}
+    values.setdefault("context_window", 0)
+    for key in ("uncached_input_usd_per_m", "cached_input_usd_per_m", "output_usd_per_m"):
+        if key not in values:
+            raise ValueError(f"tokflame data file: models.toml [{section}.{name}] needs a price for {key}")
+    for key, value in values.items():
+        if key in ("context_window", "long_prompt_threshold"):
+            values[key] = int(value)
+        else:
+            values[key] = float(value)
+    return ModelProfile(name=name, **values)
+
+
 MODEL_PROFILES: dict[str, ModelProfile] = {
-    "gpt-5-codex": ModelProfile(
-        name="gpt-5-codex",
-        context_window=272_000,
-        uncached_input_usd_per_m=1.50,
-        cached_input_usd_per_m=0.375,
-        output_usd_per_m=6.00,
-        chars_per_token_prose=4.0,
-        chars_per_token_code=3.3,
-    ),
-    "claude-4-sonnet": ModelProfile(
-        name="claude-4-sonnet",
-        context_window=200_000,
-        uncached_input_usd_per_m=3.00,
-        cached_input_usd_per_m=0.30,
-        output_usd_per_m=15.00,
-        chars_per_token_prose=3.85,
-        chars_per_token_code=3.15,
-    ),
-    "gemini-2.5-pro": ModelProfile(
-        name="gemini-2.5-pro",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=1.25,
-        cached_input_usd_per_m=0.31,
-        output_usd_per_m=10.00,
-        chars_per_token_prose=4.05,
-        chars_per_token_code=3.35,
-    ),
-    "claude-fable-5-2": ModelProfile(
-        name="claude-fable-5-2",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=8.00,
-        cached_input_usd_per_m=0.20,
-        output_usd_per_m=40.00,
-    ),
-    "claude-fable-5-1": ModelProfile(
-        name="claude-fable-5-1",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=10.00,
-        cached_input_usd_per_m=0.25,
-        output_usd_per_m=50.00,
-    ),
-    "claude-fable-5": ModelProfile(
-        name="claude-fable-5",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=10.00,
-        cached_input_usd_per_m=1.00,
-        output_usd_per_m=50.00,
-    ),
-    "claude-opus-5-5": ModelProfile(
-        name="claude-opus-5-5",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=4.00,
-        cached_input_usd_per_m=0.20,
-        output_usd_per_m=20.00,
-    ),
-    "claude-opus-5": ModelProfile(
-        name="claude-opus-5",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=5.00,
-        cached_input_usd_per_m=0.50,
-        output_usd_per_m=25.00,
-    ),
-    "claude-sonnet-5-5": ModelProfile(
-        name="claude-sonnet-5-5",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=2.00,
-        cached_input_usd_per_m=0.10,
-        output_usd_per_m=10.00,
-    ),
-    "claude-sonnet-5": ModelProfile(
-        name="claude-sonnet-5",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=2.00,
-        cached_input_usd_per_m=0.20,
-        output_usd_per_m=10.00,
-    ),
-    "claude-sonnet-4-6": ModelProfile(
-        name="claude-sonnet-4-6",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=3.00,
-        cached_input_usd_per_m=0.30,
-        output_usd_per_m=15.00,
-    ),
-    # shortcut: sessions split prompts at a fixed 100K (LONG_PROMPT_SPLIT); a model with another
-    # threshold needs per-profile splitting
-    "claude-haiku-5-5": ModelProfile(
-        name="claude-haiku-5-5",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=0.10,
-        cached_input_usd_per_m=0.01,
-        output_usd_per_m=0.50,
-        long_prompt_threshold=100_000,
-        long_uncached_input_usd_per_m=0.50,
-        long_cached_input_usd_per_m=0.05,
-        long_output_usd_per_m=2.50,
-    ),
-    "claude-haiku-4-5": ModelProfile(
-        name="claude-haiku-4-5",
-        context_window=200_000,
-        uncached_input_usd_per_m=1.00,
-        cached_input_usd_per_m=0.10,
-        output_usd_per_m=5.00,
-    ),
-    "gemini-4-carbon": ModelProfile(
-        name="gemini-4-carbon",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=4.00,
-        cached_input_usd_per_m=0.20,
-        output_usd_per_m=20.00,
-    ),
-    "gemini-4-neon": ModelProfile(
-        name="gemini-4-neon",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=3.00,
-        cached_input_usd_per_m=0.15,
-        output_usd_per_m=15.00,
-    ),
-    "gemini-4-hydrogen": ModelProfile(
-        name="gemini-4-hydrogen",
-        context_window=1_000_000,
-        uncached_input_usd_per_m=1.50,
-        cached_input_usd_per_m=0.075,
-        output_usd_per_m=7.50,
-    ),
+    name: _profile_from_data("models", name, entry)
+    for name, entry in _MODELS_DATA["models"].items()
 }
 
-# shortcut: context window not published on the pricing page;
-# price-only, add to MODEL_PROFILES once known
+# Context window not published on the pricing page: used to price logs, not offered by --model.
 _PRICE_ONLY_PROFILES: dict[str, ModelProfile] = {
-    "gpt-6.2-astra": ModelProfile(
-        name="gpt-6.2-astra",
-        context_window=0,
-        uncached_input_usd_per_m=8.00,
-        cached_input_usd_per_m=0.40,
-        output_usd_per_m=40.00,
-    ),
-    "gpt-6.2-sol": ModelProfile(
-        name="gpt-6.2-sol",
-        context_window=0,
-        uncached_input_usd_per_m=2.00,
-        cached_input_usd_per_m=0.10,
-        output_usd_per_m=10.00,
-    ),
-    "gpt-6-astra": ModelProfile(
-        name="gpt-6-astra",
-        context_window=0,
-        uncached_input_usd_per_m=10.00,
-        cached_input_usd_per_m=1.00,
-        output_usd_per_m=50.00,
-    ),
-    "gpt-6.1-sol": ModelProfile(
-        name="gpt-6.1-sol",
-        context_window=0,
-        uncached_input_usd_per_m=2.00,
-        cached_input_usd_per_m=0.10,
-        output_usd_per_m=10.00,
-    ),
-    "gpt-6.1-terra": ModelProfile(
-        name="gpt-6.1-terra",
-        context_window=0,
-        uncached_input_usd_per_m=1.00,
-        cached_input_usd_per_m=0.05,
-        output_usd_per_m=5.00,
-    ),
-    "gpt-6-luna": ModelProfile(
-        name="gpt-6-luna",
-        context_window=0,
-        uncached_input_usd_per_m=0.10,
-        cached_input_usd_per_m=0.01,
-        output_usd_per_m=0.50,
-    ),
+    name: _profile_from_data("price_only", name, entry)
+    for name, entry in _MODELS_DATA["price_only"].items()
 }
 
+_MODEL_ALIASES: dict[str, str] = {k: str(v) for k, v in _MODELS_DATA["model_aliases"].items()}
 _PRICING_ID_ALIASES: dict[str, str] = {
-    "claude-mythos-5-2": "claude-fable-5-2",
-    "claude-mythos-5-1": "claude-fable-5-1",
-    "claude-mythos-5": "claude-fable-5",
-    "claude-opus-4-8": "claude-opus-5",
-    "claude-opus-4-7": "claude-opus-5",
-    "claude-opus-4-6": "claude-opus-5",
-    "claude-opus-4-5": "claude-opus-5",
-    "claude-sonnet-4": "claude-4-sonnet",
-    "claude-sonnet-4-5": "claude-4-sonnet",
-    "claude-3-7-sonnet": "claude-4-sonnet",
+    k: str(v) for k, v in _MODELS_DATA["pricing_aliases"].items()
 }
-
-_FAMILY_DEFAULTS: tuple[tuple[str, str], ...] = (
-    ("fable", "claude-fable-5-2"),
-    ("mythos", "claude-fable-5-2"),
-    ("opus", "claude-opus-5-5"),
-    ("sonnet", "claude-sonnet-5-5"),
-    ("haiku", "claude-haiku-5-5"),
-    ("astra", "gpt-6.2-astra"),
-    ("sol", "gpt-6.2-sol"),
-    ("terra", "gpt-6.1-terra"),
-    ("luna", "gpt-6-luna"),
-    ("gemini", "gemini-4-neon"),
+_FAMILY_DEFAULTS: tuple[tuple[str, str], ...] = tuple(
+    (k, str(v)) for k, v in _MODELS_DATA["family_defaults"].items()
 )
 
 _BRACKET_SUFFIX_RE = re.compile(r"\[[^\]]*\]$")
@@ -288,16 +141,8 @@ def get_model_profile(name: str) -> ModelProfile:
     key = name.strip().lower()
     if key in MODEL_PROFILES:
         return MODEL_PROFILES[key]
-    aliases = {
-        "codex": "gpt-5-codex",
-        "openai": "gpt-5-codex",
-        "gpt-5": "gpt-5-codex",
-        "claude": "claude-4-sonnet",
-        "sonnet": "claude-4-sonnet",
-        "gemini": "gemini-2.5-pro",
-    }
-    if key in aliases:
-        return MODEL_PROFILES[aliases[key]]
+    if key in _MODEL_ALIASES:
+        return MODEL_PROFILES[_MODEL_ALIASES[key]]
     valid = ", ".join(sorted(MODEL_PROFILES))
     raise ValueError(f"Unknown model profile '{name}'. Choose from: {valid}")
 

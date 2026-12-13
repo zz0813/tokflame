@@ -13,7 +13,7 @@ flowchart LR
     subgraph Core["tokflame Core Engine (Stdlib-Only)"]
         SC["scanner.py<br/>Surface & Schema Dissector"]
         TK["tokenizer.py<br/>BPE-Calibrated / tiktoken"]
-        DG["diagnostics.py<br/>Rules TF001..TF007 + Grade"]
+        DG["diagnostics.py + rules/<br/>Rules TF001..TF008 + Grade"]
         CS["cache_sim.py<br/>LCP Prefix KV-Cache Simulator"]
         DF["diffing.py<br/>Base vs Head Snapshot Delta"]
         PS["procs.py<br/>MCP Process Grouping"]
@@ -90,7 +90,9 @@ LLM inference providers cache KV tensors strictly across **byte-identical token 
    - `HISTORY_PREFIX_REWRITE` / `HISTORY_COMPACTION_RESET`
 3. In addition, single-turn additions `>= 22,000` tokens emit `RAW_IMAGE_OR_BINARY_CLIFF` or `UNTRUNCATED_TOOL_OUTPUT_SPILL`.
 
-## 4. Diagnostic & Security Rules (`src/tokflame/diagnostics.py`)
+## 4. Diagnostic & Security Rules (`src/tokflame/rules/`, one file per rule)
+
+`diagnostics.py` runs every rule listed in `rules/__init__.py`, removes duplicate findings, sorts them and computes the score. Model prices live in `data/models.toml` and agent file paths in `data/agents.toml`.
 
 | Rule | Severity | Detection Mechanism |
 | :--- | :--- | :--- |

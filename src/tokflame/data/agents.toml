@@ -1,0 +1,107 @@
+# Which coding agent loads which workspace file into its context.
+#
+# Paths are workspace-relative, with forward slashes. Agent ids must be listed in `agents.ids`.
+# An empty agent list means "unknown owner": the file is counted for every agent found in the
+# workspace.
+#
+# To add an agent or a file: edit this file, link the agent's documentation for the path in the
+# pull request, and add a case to tests/test_agent_coverage.py.
+
+[agents]
+ids = ["claude-code", "codex", "gemini-cli", "opencode", "cursor", "copilot", "windsurf", "cline"]
+
+# Root-level instruction files that the agent puts in context at session start.
+[eager_rule_files]
+"AGENTS.md" = ["codex", "opencode", "cursor", "copilot"]
+"AGENTS.override.md" = ["codex"]
+".codex/AGENTS.md" = ["codex"]
+".codex/instructions.md" = ["codex"]
+"CLAUDE.md" = ["claude-code"]
+"CLAUDE.local.md" = ["claude-code"]
+".claude/CLAUDE.md" = ["claude-code"]
+"GEMINI.md" = ["gemini-cli"]
+".cursorrules" = ["cursor"]
+".windsurfrules" = ["windsurf"]
+".github/copilot-instructions.md" = ["copilot"]
+".clinerules" = ["cline"]
+
+# Folders of rule files, all loaded at session start.
+[[rule_dirs]]
+prefix = ".cursor/rules/"
+suffixes = [".mdc", ".md"]
+agents = ["cursor"]
+
+[[rule_dirs]]
+prefix = ".windsurf/rules/"
+suffixes = [".md"]
+agents = ["windsurf"]
+
+[[rule_dirs]]
+prefix = ".github/instructions/"
+suffixes = [".instructions.md"]
+agents = ["copilot"]
+
+[[rule_dirs]]
+prefix = ".clinerules/"
+suffixes = [".md"]
+agents = ["cline"]
+
+# File names that, in a subfolder, are only read once the agent works in that folder.
+[nested_rule_names]
+"AGENTS.md" = ["codex", "opencode", "cursor", "copilot"]
+"AGENTS.override.md" = ["codex"]
+"CLAUDE.md" = ["claude-code"]
+"CLAUDE.local.md" = ["claude-code"]
+"GEMINI.md" = ["gemini-cli"]
+
+# Files whose `@path` mentions pull other files into context.
+[imports]
+capable_names = ["CLAUDE.md", "CLAUDE.local.md", "GEMINI.md"]
+
+# Markdown files where only the frontmatter description is listed up front.
+[[description_dirs]]
+prefix = ".claude/agents/"
+kind = "agent"
+agents = ["claude-code"]
+
+[[description_dirs]]
+prefix = ".claude/commands/"
+kind = "command"
+agents = ["claude-code"]
+
+# Skill folders as documented by each agent (checked 2026-12-13):
+# Codex reads `.agents/skills`; Gemini CLI reads `.gemini/skills` and its alias
+# `.agents/skills`; OpenCode reads `.opencode/skills`, `.claude/skills` and `.agents/skills`.
+[[skill_dirs]]
+prefix = ".claude/skills/"
+agents = ["claude-code", "opencode"]
+
+[[skill_dirs]]
+prefix = ".agents/skills/"
+agents = ["codex", "gemini-cli", "opencode"]
+
+[[skill_dirs]]
+prefix = ".gemini/skills/"
+agents = ["gemini-cli"]
+
+[[skill_dirs]]
+prefix = ".opencode/skills/"
+agents = ["opencode"]
+
+[[skill_dirs]]
+prefix = ".opencode/skill/"
+agents = ["opencode"]
+
+# MCP server config files. Any other file named `mcp.json` in a subfolder is read too, with an
+# unknown owner.
+[mcp_config_files]
+".mcp.json" = ["claude-code"]
+".cursor/mcp.json" = ["cursor"]
+".vscode/mcp.json" = ["copilot"]
+".codex/config.toml" = ["codex"]
+".codex/mcp.json" = ["codex"]
+".gemini/settings.json" = ["gemini-cli"]
+"opencode.json" = ["opencode"]
+"opencode.jsonc" = ["opencode"]
+"mcp.json" = []
+"claude_desktop_config.json" = []
