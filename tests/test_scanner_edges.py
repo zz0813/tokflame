@@ -49,6 +49,19 @@ class CollectTests(unittest.TestCase):
         self.assertIn("docs/style.md", files)
         self.assertFalse(any("secret" in p for p in files))
 
+    def test_imports_work_when_the_workspace_path_goes_through_a_symlink(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp, "real")
+            (real / "docs").mkdir(parents=True)
+            (real / "CLAUDE.md").write_text("@docs/a.md\n", encoding="utf-8")
+            (real / "docs/a.md").write_text("Imported.\n", encoding="utf-8")
+            link = Path(tmp, "link")
+            try:
+                link.symlink_to(real, target_is_directory=True)
+            except OSError:
+                self.skipTest("symlinks are not allowed here")
+            self.assertIn("docs/a.md", collect_workspace_files(link))
+
     def test_import_depth_is_bounded(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

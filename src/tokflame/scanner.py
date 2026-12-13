@@ -402,6 +402,9 @@ def collect_workspace_files(root_dir: Path, config: TokflameConfig | None = None
     """Read every agent-relevant file under `root_dir`, plus files reached by `@` imports."""
     cfg = config or TokflameConfig()
     collected: dict[str, str] = {}
+    # Imports are resolved, so compare them with the resolved root: on macOS the temp folder
+    # /var/... is really /private/var/..., and Windows may give a short 8.3 path
+    real_root = root_dir.resolve()
     for current_root, dirs, files in os.walk(root_dir):
         dirs[:] = [d for d in sorted(dirs) if d not in _IGNORE_DIRS]
         rel_dir = Path(current_root).relative_to(root_dir)
@@ -427,7 +430,7 @@ def collect_workspace_files(root_dir: Path, config: TokflameConfig | None = None
             if rel in collected or cfg.path_ignored(rel):
                 continue
             full = (root_dir / rel).resolve()
-            if not full.is_relative_to(root_dir) or not full.is_file():
+            if not full.is_relative_to(real_root) or not full.is_file():
                 continue
             text = _read_text(full)
             if text is None:
