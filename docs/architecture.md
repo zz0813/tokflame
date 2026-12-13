@@ -44,24 +44,25 @@ flowchart LR
 
 ## 1. Dual-Mode Tokenizer (`src/tokflame/tokenizer.py`)
 
-- **Zero-Dependency Default (`bpe-calibrated`):** Splits text along BPE-aligned lexical boundaries (camelCase transitions, snake_case identifiers, JSON punctuation runs, numeric groups, CJK ideographs at ~1.35 tok/char, and base64/high-entropy streams at ~1 tok/2.65 chars). No native extension or vocabulary file is needed, so it runs offline; the CLI starts in about 0.1–0.15 s once installed (measured on Linux).
+- **Zero-Dependency Default (`bpe-calibrated`):** Splits text with a Python `re` copy of `o200k_base`'s pre-tokenizer pattern (words with an optional leading space or mark, camelCase parts, digit groups of up to three, punctuation runs, newline and space runs), then prices each piece: common words and identifier parts one token up to a length, letter runs that do not look like words about 2.4 letters per token, punctuation runs about 2 characters per token, Chinese characters 0.88 tokens each (0.62 in text detected as Simplified Chinese), kana 0.62, Hangul 0.75, and base64-looking runs of 32+ characters 1.47 characters per token. No native extension or vocabulary file is needed, so it runs offline; the CLI starts in about 0.1–0.15 s once installed (measured on Linux).
 - **Optional Exact Backend (`tiktoken:o200k_base`):** When `tiktoken` is installed (`pip install "tokflame[exact]"`, or before the PyPI release `pip install "tokflame[exact] @ git+https://github.com/zz0813/tokflame"`), `tokenizer.py` detects it and counts with `o200k_base`. For Claude profiles the count is multiplied by 1.04; Anthropic and Google do not publish their tokenizers, so that factor is not measured.
 
 ### How close the estimate is
 
-`scripts/tokenizer_accuracy.py` compares the default estimator with `o200k_base` on this repository's docs and Python source, the demo workspace's rule files, `SKILL.md` files and MCP tool schemas, and fixed CJK and base64 samples. CI runs it on every pull request and writes the table to the job summary (`Token Estimate Accuracy`). Result on 2026-12-13 (positive = tokflame counts more than `o200k_base`):
+`scripts/tokenizer_accuracy.py` compares the default estimator with `o200k_base` on this repository's docs and Python source, the demo workspace's rule files, `SKILL.md` files and MCP tool schemas, and fixed CJK, hex and base64 samples. The estimator's constants were chosen on part of these samples; the rest (`tests/*.py`, four of the CJK passages, the hex ids) were not used for tuning and appear in their own "(held out)" rows. CI runs it on every pull request, writes the table to the job summary (`Token Estimate Accuracy`) and fails if any row passes ±12% or the total passes ±5%. Result on 2026-12-13 (positive = tokflame counts more than `o200k_base`):
 
-| Content | Error vs `o200k_base` |
-| :--- | ---: |
-| Markdown docs | +7.5% |
-| Agent rule files and `SKILL.md` | +16.5% |
-| Python source | +16.6% |
-| MCP tool schemas (JSON) | +32.4% |
-| CJK text | +63.0% |
-| Base64 blobs | −43.5% |
-| All samples together | +4.6% |
+| Content | Tuned on | Held out |
+| :--- | ---: | ---: |
+| Agent rule files and `SKILL.md` | −2.2% | |
+| MCP tool schemas (JSON) | +3.0% | |
+| Markdown docs | −9.4% | |
+| Python source | −1.6% | −2.2% |
+| CJK text (zh-Hant, zh-Hans, Japanese, Korean) | +3.1% | −4.5% |
+| Hex hashes and UUIDs | | −2.6% |
+| Base64 blobs | −0.1% | |
+| All samples together | −2.1% | |
 
-The total looks small only because the base64 under-count offsets the rest. For the content tokflame mostly reports on (MCP schemas, rule files), the estimate runs high, so cold-start totals and `TF001` sizes lean high. Use the exact backend when the number matters. This compares with OpenAI's encoding only; Claude and Gemini counts are not checked.
+Single samples vary more: the worst held-out one is a Simplified Chinese passage at −11%. Markdown likely runs low partly because these docs repeat the name `tokflame`, which the estimator prices as one common word. Before this calibration (estimator in v0.1.0 as first committed), the same comparison gave MCP schemas +32%, rule files and Python +17%, CJK +63% and base64 −44%. This compares with OpenAI's encoding only; Claude and Gemini counts are not checked (Claude profiles multiply by an unmeasured 1.04).
 
 ## 2. Eager vs. Lazy Progressive-Disclosure Accounting (`src/tokflame/scanner.py`)
 
