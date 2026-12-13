@@ -267,6 +267,19 @@ def word_shape(piece: str) -> str | None:
     return f"{where} {case} {size}"
 
 
+def punct_shape(piece: str) -> str | None:
+    """Length, leading space and newline tail of an ASCII punctuation piece ('space 2 +nl'), else None."""
+    if piece_class(piece) != "punctuation":
+        return None
+    body = piece.lstrip(" ")
+    marks = body.rstrip("\r\n")
+    newlines = len(body) - len(marks)
+    size = str(len(marks)) if len(marks) <= 3 else "4+"
+    tail = "" if not newlines else " +nl" if newlines == 1 else " +nl2"
+    repeated = " same" if len(marks) > 1 and len(set(marks)) == 1 else ""
+    return f"{'space' if piece.startswith(' ') else 'bare'} {size}{repeated}{tail}"
+
+
 def breakdown(samples: list[Sample], category: str, encode: Callable[[str], list[int]], top: int = 25) -> str:
     """Exact vs estimated tokens per pre-tokenizer piece kind, and the pieces off by the most.
 
@@ -291,7 +304,7 @@ def breakdown(samples: list[Sample], category: str, encode: Callable[[str], list
             row[0] += 1
             row[1] += est
             row[2] += exact
-            shape = word_shape(piece)
+            shape = word_shape(piece) or punct_shape(piece)
             if shape:
                 srow = by_shape.setdefault(shape, [0, 0.0, 0])
                 srow[0] += 1
@@ -306,7 +319,7 @@ def breakdown(samples: list[Sample], category: str, encode: Callable[[str], list
         lines.append(f"| {kind} | {n:,} | {exact:,} | {est:,.0f} | {est - exact:+,.0f} |")
     summed = sum(r[2] for r in by_class.values())
     lines += ["", f"pieces summed: {summed:,} o200k tokens; whole texts: {whole:,}", ""]
-    lines += ["| Word shape | Pieces | o200k_base | Estimate | Difference |", "|---|---|---|---|---|"]
+    lines += ["| Word or punctuation shape | Pieces | o200k_base | Estimate | Difference |", "|---|---|---|---|---|"]
     for shape, (n, est, exact) in sorted(by_shape.items()):
         lines.append(f"| {shape} | {n:,} | {exact:,} | {est:,.0f} | {est - exact:+,.0f} |")
     lines.append("")
@@ -335,6 +348,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-total-error", type=float, default=None, help="fail above this |%%| overall")
     parser.add_argument("--max-category-error", type=float, default=None, help="fail above this |%%| per category")
     parser.add_argument(
+        "--max-error",
+        metavar="CATEGORY=PCT",
+        action="append",
+        default=[],
+        help="tighter limit for one category and its held-out samples, e.g. markdown-docs=9 (repeatable)",
+    )
+    parser.add_argument(
         "--breakdown",
         metavar="CATEGORY",
         action="append",
@@ -342,6 +362,15 @@ def main(argv: list[str] | None = None) -> int:
         help="also show exact vs estimated tokens per piece kind for this category (repeatable)",
     )
     args = parser.parse_args(argv)
+    limits: dict[str, float] = {}
+    for spec in args.max_error:
+        name, sep, pct = spec.partition("=")
+        try:
+            limits[name.strip()] = float(pct)
+        except ValueError:
+            sep = ""
+        if not sep:
+            parser.error(f"--max-error expects CATEGORY=PCT, got {spec!r}")
 
     encode = _load_encoding()
     if encode is None:
@@ -358,14 +387,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.max_total_error is not None and abs(total) > args.max_total_error:
         print(f"FAIL: total error {total:+.1f}% exceeds ±{args.max_total_error}%", file=sys.stderr)
         failed = True
-    if args.max_category_error is not None:
-        for r in results:
-            if abs(r.error_pct) > args.max_category_error:
-                print(
-                    f"FAIL: {r.category} error {r.error_pct:+.1f}% exceeds ±{args.max_category_error}%",
-                    file=sys.stderr,
-                )
-                failed = True
+    for r in results:
+        base = r.category.removesuffix(" (held out)")
+        limit = limits.get(r.category, limits.get(base, args.max_category_error))
+        if limit is not None and abs(r.error_pct) > limit:
+            print(f"FAIL: {r.category} error {r.error_pct:+.1f}% exceeds ±{limit}%", file=sys.stderr)
+            failed = True
     return 1 if failed else 0
 
 

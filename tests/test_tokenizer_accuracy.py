@@ -6,9 +6,10 @@ import importlib.util
 import io
 import sys
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 
 def _load_module() -> Any:
@@ -64,6 +65,12 @@ class TokenizerAccuracyScriptTests(unittest.TestCase):
         self.assertIsNone(acc.word_shape("123"))
         self.assertIsNone(acc.word_shape(" café"))
 
+    def test_punct_shape(self) -> None:
+        self.assertEqual(acc.punct_shape('",\n'), "bare 2 +nl")
+        self.assertEqual(acc.punct_shape(" ---"), "space 3 same")
+        self.assertEqual(acc.punct_shape("```\n\n"), "bare 3 same +nl2")
+        self.assertIsNone(acc.punct_shape(" word"))
+
     def test_piece_class(self) -> None:
         self.assertEqual(acc.piece_class(" hello"), "word (after space)")
         self.assertEqual(acc.piece_class("hello"), "word (bare)")
@@ -81,6 +88,24 @@ class TokenizerAccuracyScriptTests(unittest.TestCase):
         self.assertIn("| digits |", table)
         self.assertIn("pieces summed", table)
         self.assertIn("\\|", table)  # pipes inside a piece are escaped for Markdown tables
+
+    def test_per_category_limits(self) -> None:
+        corpus = [acc.Sample("md", "a", "Hello world, this is a sample.\n"), acc.Sample("md", "b", "More text.\n", True)]
+        exact = lambda text: list(range(len(text)))  # noqa: E731  # far more than the estimate
+        with (
+            mock.patch.object(acc, "_load_encoding", return_value=exact),
+            mock.patch.object(acc, "build_corpus", return_value=corpus),
+            redirect_stdout(io.StringIO()),
+        ):
+            err = io.StringIO()
+            with redirect_stderr(err):
+                self.assertEqual(acc.main(["--max-category-error", "99", "--max-error", "md=5"]), 1)
+            self.assertIn("md (held out) error", err.getvalue())
+            self.assertIn("±5.0%", err.getvalue())
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(acc.main(["--max-error", "md=99"]), 0)
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                acc.main(["--max-error", "md"])
 
     def test_main_returns_2_without_tiktoken(self) -> None:
         try:

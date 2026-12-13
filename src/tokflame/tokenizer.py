@@ -99,14 +99,19 @@ _VOWELS = frozenset("aeiouyAEIOUY")
 
 # Tokens per piece. Fitted on the benchmark's "fitted" samples; the "held-out" samples were
 # not used to choose these numbers.
-_WORD_FREE_LEN_SPACED = 8  # " word": one token up to this many letters
-_WORD_FREE_LEN_BARE = 10  # identifier part ("description", "_tokens"): one token up to this
-_WORD_EXTRA_LETTERS_PER_TOKEN = 4.0  # longer words: one more token per this many letters
+_WORD_FREE_LEN_SPACED = 6  # " word": one token up to this many letters
+_WORD_EXTRA_LETTERS_PER_TOKEN_SPACED = 14.0  # longer: one more token per this many letters
+_WORD_FREE_LEN_MARK = 5  # word glued to a mark ("_tokens", "/docs", ".append")
+_WORD_EXTRA_LETTERS_PER_TOKEN_MARK = 5.5
+_WORD_FREE_LEN_BARE = 10  # word on its own ("description"): one token up to this many letters
+_WORD_EXTRA_LETTERS_PER_TOKEN_BARE = 4.0
+_UPPER_FREE_LEN = 3  # ALL-CAPS words ("README", "_TOKENS"): one token up to this many letters
+_UPPER_LETTERS_PER_TOKEN = 4.0
 _RANDOM_LETTERS_PER_TOKEN = 2.4  # letter runs that do not look like words
 _RANDOM_MAX_VOWEL_SHARE = 0.1
 _PUNCT_CHARS_PER_TOKEN = 2.0  # mixed punctuation such as `":`, `{"`, `"},`
 _REPEATED_PUNCT_CHARS_PER_TOKEN = 8.0  # runs of one character such as `-----`
-_PUNCT_NEWLINE_EXTRA = 0.5  # punctuation followed by newlines, e.g. "```\n\n"
+_PUNCT_NEWLINE_EXTRA = 0.5  # punctuation followed by a blank line, e.g. "```\n\n"
 _SYMBOL_TOKENS = 1.0  # each non-ASCII symbol or emoji
 _PREFIX_TOKENS = 1.0  # an ASCII mark glued to a word that rarely merges with it ("`name")
 # Marks that o200k_base commonly merges into the following word: " the", "_name", ".get", "(self"
@@ -281,7 +286,9 @@ def _estimate_plain(text: str, han: float) -> float:
             continue
         core = piece if first.isalpha() else piece[1:]
         if core and core[0].isalpha():
-            total += _letters_tokens(_CONTRACTION_TAIL_RE.sub("", core), han, spaced=first == " ")
+            total += _letters_tokens(
+                _CONTRACTION_TAIL_RE.sub("", core), han, spaced=first == " ", after_mark=not first.isalpha() and first != " "
+            )
             if not first.isalpha() and first not in _MERGING_PREFIXES:
                 # e.g. "`name", a CJK comma or an em dash before a word: the mark is usually a token of its own
                 total += _SYMBOL_TOKENS if ord(first) >= 128 else _PREFIX_TOKENS
@@ -290,7 +297,7 @@ def _estimate_plain(text: str, han: float) -> float:
     return total
 
 
-def _letters_tokens(core: str, han: float, *, spaced: bool) -> float:
+def _letters_tokens(core: str, han: float, *, spaced: bool, after_mark: bool = False) -> float:
     total = 0.0
     start = -1
     for i, ch in enumerate(core):
@@ -300,7 +307,7 @@ def _letters_tokens(core: str, han: float, *, spaced: bool) -> float:
                 start = i
             continue
         if start >= 0:
-            total += _ascii_word_tokens(core[start:i], spaced=spaced)
+            total += _ascii_word_tokens(core[start:i], spaced=spaced, after_mark=after_mark)
             start = -1
         if 0x4E00 <= code <= 0x9FFF or 0x3400 <= code <= 0x4DBF or 0xF900 <= code <= 0xFAFF:
             total += han
@@ -311,27 +318,39 @@ def _letters_tokens(core: str, han: float, *, spaced: bool) -> float:
         else:
             total += _OTHER_LETTER_TOKENS
     if start >= 0:
-        total += _ascii_word_tokens(core[start:], spaced=spaced)
+        total += _ascii_word_tokens(core[start:], spaced=spaced, after_mark=after_mark)
     return max(total, 1.0)
 
 
-def _ascii_word_tokens(word: str, *, spaced: bool) -> float:
+def _ascii_word_tokens(word: str, *, spaced: bool, after_mark: bool = False) -> float:
     length = len(word)
     if length <= 3:
         return 1.0
     vowels = sum(1 for ch in word if ch in _VOWELS)
     if (length >= 5 and vowels < _RANDOM_MAX_VOWEL_SHARE * length) or _CONSONANT_RUN_RE.search(word):
         return max(1.0, length / _RANDOM_LETTERS_PER_TOKEN)
-    free = _WORD_FREE_LEN_SPACED if spaced else _WORD_FREE_LEN_BARE
+    if word.isupper():
+        # o200k_base's vocabulary is mostly lower case: "AGENTS", "_TOKENS" take two or three tokens
+        return 1.0 + (length - _UPPER_FREE_LEN) / _UPPER_LETTERS_PER_TOKEN
+    if spaced:
+        # " word": common English words are one token, long ones two or three
+        free, per_token = _WORD_FREE_LEN_SPACED, _WORD_EXTRA_LETTERS_PER_TOKEN_SPACED
+    elif after_mark:
+        # identifier parts glued to a mark ("_usd", "/tokflame", ".isinstance") split sooner
+        free, per_token = _WORD_FREE_LEN_MARK, _WORD_EXTRA_LETTERS_PER_TOKEN_MARK
+    else:
+        # a word on its own, such as a JSON key ("description") or one after `**`
+        free, per_token = _WORD_FREE_LEN_BARE, _WORD_EXTRA_LETTERS_PER_TOKEN_BARE
     if length <= free:
         return 1.0
-    return 1.0 + (length - free) / _WORD_EXTRA_LETTERS_PER_TOKEN
+    return 1.0 + (length - free) / per_token
 
 
 def _punctuation_tokens(piece: str) -> float:
     body = piece.lstrip(" ")
     stripped = body.rstrip("\r\n")
-    has_newline_tail = len(stripped) < len(body)
+    # "),\n" and '",\n' are one token; a blank line after a mark ("```\n\n") usually is not
+    has_newline_tail = len(body) - len(stripped) >= 2
     stripped = stripped.rstrip("/") or stripped
     if not stripped:
         return 1.0
