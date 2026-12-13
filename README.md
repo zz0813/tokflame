@@ -66,7 +66,7 @@ tokflame scan . --model gpt-5-codex
 
 ```bash
 # Real cache hit rate & cost of your newest Claude Code / Codex session in this directory
-tokflame trace --latest
+tokflame trace --latest            # Claude Code: also lists each cache rebuild, why, and its cost
 tokflame trace --list -n 10        # recent sessions: requests, prompt tokens, hit %, cost
 
 # Try the built-in 8-turn cache-invalidation autopsy first
@@ -248,8 +248,8 @@ Without extra packages it **estimates** tokens: it splits text the way OpenAI's 
 ## Roadmap
 
 - [x] **v0.1 (built, not on PyPI yet):** Workspace cold-start profiler, `TF001`–`TF006` diagnostics, LCP prefix-cache simulator, zero-CDN HTML & SVG flamegraphs, SARIF 2.1.0, GitHub Action, stdio MCP server.
-- [x] **Done since v0.1 (not released yet):** `TF007` per-session MCP duplication rule and `tokflame mcp-ps`; `TF008` unmeasured MCP servers, `tokflame snapshot` and `probe`; per-agent cold-start counting for Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Copilot, Windsurf and Cline; `.tokflame.toml` ignores; `tokflame trace --latest` / `--list` session totals from `~/.claude/projects/` and `~/.codex/sessions/`.
-- [ ] **Next:** First PyPI release with tags and a container image; turn-by-turn cache-rebuild timeline for real Claude Code / Codex sessions (today only the demo and snapshot-format JSONL get it); Cursor session store.
+- [x] **Done since v0.1 (not released yet):** `TF007` per-session MCP duplication rule and `tokflame mcp-ps`; `TF008` unmeasured MCP servers, `tokflame snapshot` and `probe`; per-agent cold-start counting for Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Copilot, Windsurf and Cline; `.tokflame.toml` ignores; `tokflame trace --latest` / `--list` session totals from `~/.claude/projects/` and `~/.codex/sessions/`; request-by-request cache-rebuild list for real Claude Code sessions.
+- [ ] **Next:** First PyPI release with tags and a container image; cache-rebuild list for Codex sessions (their logs report cached reads but no cache writes); Cursor session store.
 - [ ] **Later:** `tokflame fix --dry-run` automated deduplication (`AGENTS.md` canonicalization + lazy MCP router wrapper generator).
 - [ ] **Later:** VS Code / Cursor status-bar extension showing live workspace cold-start token badge.
 

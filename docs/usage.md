@@ -116,6 +116,15 @@ tokflame trace --list --agent codex --format json
 
 `--latest` and `--list` find logs by the current directory: Claude Code in `~/.claude/projects/<cwd with non-alphanumerics as ->/*.jsonl` (subagent transcripts merged), Codex in `~/.codex/sessions/**/rollout-*.jsonl` whose recorded `cwd` matches. They read only the provider usage numbers (`cache_read_input_tokens`, `cached_input_tokens`, ...), so the hit rate is measured, not simulated; message text is never printed or stored. Cost uses the price of the model id recorded in the log (Claude, OpenAI and Gemini current models; 1-hour cache writes billed at 2x); an unknown id is priced by its family or the vendor default, with a `pricing:` warning. `--model` overrides it. If a log has no usage records, `--latest` falls back to the simulated analysis.
 
+For a Claude Code session, `--latest` also lists **cache rebuilds**: requests that read less than half of what the previous request had cached and wrote it again instead (at least 1,024 tokens). Each row gives the time, the idle gap, the tokens written again, the extra cost (their cache-write price minus the cache-read price) and the most likely reason seen in the log:
+
+- `cache expired`: the idle gap was longer than the cache lifetime (5 minutes, or 1 hour when the session writes 1-hour cache entries);
+- `model switched`: the request went to another model, which has its own cache;
+- `conversation compacted`: `/compact` (or auto-compaction) replaced the history;
+- `prefix changed`: none of the above; something early in the prompt changed (system prompt, tool list, an edited early message). When part of the prefix was still read, the row says how many tokens matched.
+
+The first request of a session writes the prefix for the first time and is not counted. Only the main transcript is read, since subagents keep their own caches. `--format json` adds the same list under `cache_rebuilds`. Codex sessions get no list: their logs report cached input but not cache writes, so a rebuild can't be told apart from a prompt that was never cached.
+
 Supported JSONL transcript layouts:
 1. **Request-Snapshot JSONL:** Each line contains `{"system": "...", "tools": [...], "messages": [...]}` or `{"label": "...", "segments": [{"kind": "system", "name": "...", "content": "..."}]}`.
 2. **Incremental Agent Event JSONL:** Append-only event streams with `{"type": "system"|"tools"|"user"|"tool_result"|"assistant", "content": "..."}`.

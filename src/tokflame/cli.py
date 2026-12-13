@@ -27,6 +27,12 @@ from tokflame.mcp_server import serve_stdio
 from tokflame.models import ScanReport, Severity, TraceReport
 from tokflame.probe import probe_server, render_probe_text
 from tokflame.procs import group_mcp_processes, list_processes
+from tokflame.rebuilds import (
+    RebuildTimeline,
+    find_rebuilds,
+    read_claude_requests,
+    render_rebuilds_text,
+)
 from tokflame.render import (
     render_diff_markdown,
     render_diff_text,
@@ -590,6 +596,21 @@ def _price_session_for_args(args: argparse.Namespace, usage: SessionUsage) -> Se
     )
 
 
+def _rebuild_timeline_for_args(args: argparse.Namespace, usage: SessionUsage) -> RebuildTimeline | None:
+    # Only Claude Code logs report cache writes per request; Codex logs report cached reads only.
+    if usage.agent != "claude-code":
+        return None
+    try:
+        requests = read_claude_requests(Path(usage.path))
+    except OSError:
+        return None
+    explicit = get_model_profile(args.model) if getattr(args, "model_explicit", False) else None
+    return find_rebuilds(
+        requests,
+        lambda m: explicit or resolve_pricing_profile(m, fallback="claude-4-sonnet")[0],
+    )
+
+
 def _cmd_trace_sessions(args: argparse.Namespace) -> int:
     cwd = os.getcwd()
     cwd_path = Path(cwd)
@@ -653,10 +674,18 @@ def _cmd_trace_sessions(args: argparse.Namespace) -> int:
         return _cmd_trace(args)
     for warning in pricing.warnings:
         print(warning, file=sys.stderr)
+    timeline = _rebuild_timeline_for_args(args, usage)
     if args.format == "json":
-        out = json.dumps(usage.to_dict_priced(pricing), indent=2, ensure_ascii=False)
+        data = usage.to_dict_priced(pricing)
+        if timeline is not None:
+            data["cache_rebuilds"] = timeline.to_dict()
+        out = json.dumps(data, indent=2, ensure_ascii=False)
     else:
         out = render_session_text(usage, pricing)
+        if timeline is not None:
+            out = out.rstrip("\n") + "\n\n" + render_rebuilds_text(
+                timeline, session_cost_usd=pricing.cost_usd
+            )
     _emit_output(out, args.out)
     return 0
 
