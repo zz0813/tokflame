@@ -231,7 +231,9 @@ Suppressed findings are counted in the report so they never disappear silently. 
 <details>
 <summary><strong>Why zero mandatory dependencies? How accurate is the token count?</strong></summary>
 
-Zero dependencies means `uvx tokflame` launches in ~150ms in air-gapped CI containers and developer laptops across Windows, macOS, and Linux. Its `bpe-calibrated` tokenizer models camelCase/snake_case subwords, JSON Schema punctuation, CJK characters, and base64 streams within ~3–6% of BPE encoders. If you want exact `o200k_base` encoding, install `pip install "tokflame[exact]"` (`tiktoken`) and `tokflame` switches automatically.
+Zero mandatory dependencies means nothing else to download: tokflame runs offline in CI containers and on laptops, and starts in about 0.1–0.15 s once installed (measured on Linux).
+
+Without extra packages it **estimates** tokens. Measured against tiktoken's `o200k_base` (OpenAI) in CI on 2026-12-13, it counts Markdown docs about 8% high, rule files, `SKILL.md` and Python about 17% high, MCP tool schemas about 32% high, CJK text about 63% high, and base64 about 44% low ([details and how to rerun](docs/architecture.md#how-close-the-estimate-is)). So cold-start numbers lean high. For exact `o200k_base` counts, install `tiktoken` (`pip install "tokflame[exact] @ git+https://github.com/zz0813/tokflame"`, or `tokflame[exact]` from PyPI once released) and tokflame switches automatically. Claude and Gemini tokenizers are not public, so counts for those models are estimates either way.
 </details>
 
 <details>
