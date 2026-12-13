@@ -59,3 +59,17 @@ jobs:
           python -m pip install build twine
           python -m build
           twine check dist/*
+
+  tokenizer-accuracy:
+    name: Token Estimate Accuracy (vs o200k_base)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and tiktoken
+        run: python -m pip install . tiktoken
+      - name: Compare zero-dependency estimate with tiktoken o200k_base
+        run: |
+          python scripts/tokenizer_accuracy.py --format markdown | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,65 @@
+"""Tests for scripts/tokenizer_accuracy.py (the estimator vs. tiktoken o200k_base benchmark)."""
+
+from __future__ import annotations
+
+import importlib.util
+import io
+import sys
+import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
+from typing import Any
+
+
+def _load_module() -> Any:
+    script_path = Path(__file__).parents[1] / "scripts" / "tokenizer_accuracy.py"
+    module_name = "tokflame_tokenizer_accuracy"
+    spec = importlib.util.spec_from_file_location(module_name, script_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+acc = _load_module()
+
+
+class TokenizerAccuracyScriptTests(unittest.TestCase):
+    def test_corpus_covers_every_category(self) -> None:
+        corpus = acc.build_corpus()
+        categories = {s.category for s in corpus}
+        self.assertEqual(
+            categories,
+            {
+                "agent-rules-and-skills",
+                "mcp-json-schema",
+                "markdown-docs",
+                "python-code",
+                "cjk-text",
+                "base64-blob",
+            },
+        )
+        self.assertTrue(all(s.text for s in corpus))
+
+    def test_measure_sums_and_error(self) -> None:
+        corpus = [acc.Sample("a", "x", "hello world"), acc.Sample("a", "y", "foo bar baz")]
+        results = acc.measure(corpus, lambda text: 10)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].exact, 20)
+        self.assertEqual(results[0].samples, 2)
+        self.assertAlmostEqual(results[0].error_pct, (results[0].estimate - 20) * 5.0)
+        self.assertIn("TOTAL", acc.render(results, "markdown"))
+
+    def test_main_returns_2_without_tiktoken(self) -> None:
+        try:
+            import tiktoken  # type: ignore[import-not-found]  # noqa: F401
+        except ImportError:
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(acc.main([]), 2)
+        else:
+            self.skipTest("tiktoken is installed")
+
+
+if __name__ == "__main__":
+    unittest.main()
