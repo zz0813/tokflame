@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import unittest
 
 from tokflame.models import FlameNode
 from tokflame.tokenizer import (
+    _PRETOKEN_RE,
     MODEL_PROFILES,
     count_tokens,
     get_model_profile,
@@ -24,6 +27,31 @@ class TokenizerAndModelsTests(unittest.TestCase):
         self.assertGreater(short, 2)
         self.assertGreater(longer, short)
         self.assertGreaterEqual(cjk, 12)
+
+    def test_pretokenizer_follows_o200k_split_rules(self) -> None:
+        self.assertEqual(
+            _PRETOKEN_RE.findall("getUserName = 12345"),
+            ["get", "User", "Name", " =", " ", "123", "45"],
+        )
+        self.assertEqual(
+            _PRETOKEN_RE.findall('{"name": "read_file"}\n'),
+            ['{"', "name", '":', ' "', "read", "_file", '"}\n'],
+        )
+        self.assertEqual(_PRETOKEN_RE.findall("請先執行測試，再送出。"), ["請先執行測試", "，再送出", "。"])
+
+    def test_heuristic_prices_common_content(self) -> None:
+        # Common English words are one token each, as in o200k_base (10 tokens).
+        self.assertEqual(count_tokens("The quick brown fox jumps over the lazy dog.", prefer_heuristic=True), 10)
+        # Digits go in groups of three; JSON punctuation pairs are single tokens.
+        self.assertEqual(count_tokens("1234567", prefer_heuristic=True), 3)
+        self.assertEqual(count_tokens('{"a": "b"}', prefer_heuristic=True), 6)
+
+    def test_base64_blobs_cost_more_tokens_than_characters_suggest(self) -> None:
+        blob = base64.b64encode(b"".join(hashlib.sha256(str(i).encode()).digest() for i in range(100))).decode()
+        tokens = count_tokens(blob, prefer_heuristic=True)
+        self.assertAlmostEqual(tokens / len(blob), 1 / 1.47, delta=0.02)
+        huge = blob * 5  # > 16 KB single line takes the length-only path
+        self.assertAlmostEqual(count_tokens(huge, prefer_heuristic=True) / len(huge), 1 / 1.47, delta=0.02)
 
     def test_model_profile_aliases(self) -> None:
         codex = get_model_profile("codex")

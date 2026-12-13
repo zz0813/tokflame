@@ -153,26 +153,26 @@ tokflame v0.1.0 — Workspace Cold-Start Context Profile
 ==========================================================================
 Workspace       : demo-acme-monorepo
 Model Profile   : claude-4-sonnet (200,000 tok window | bpe-calibrated)
-Cold-Start Load : 7,565 tokens (3.78% of window before Turn 1, heaviest agent session)
-  claude-code: 7,565 tokens
-  codex, opencode: 668 tokens
-  gemini-cli: 410 tokens
-  cursor, copilot: 258 tokens
-Lazy Skill Pool : 414 tokens (deferred until triggered)
-Reclaimable     : 6,694 tokens (~$2.27 uncached / $0.25 cached per 100 turns)
+Cold-Start Load : 5,920 tokens (2.96% of window before Turn 1, heaviest agent session)
+  claude-code: 5,920 tokens
+  codex, opencode: 566 tokens
+  gemini-cli: 349 tokens
+  cursor, copilot: 217 tokens
+Lazy Skill Pool : 346 tokens (deferred until triggered)
+Reclaimable     : 5,251 tokens (~$1.78 uncached / $0.19 cached per 100 turns)
 Health Score    : F (0/100)
 
 Diagnostics (27 findings)
 --------------------------------------------------------------------------
-  [TF001 ERROR] Eager MCP Schema Explosion [-6,151 tok]
+  [TF001 ERROR] Eager MCP Schema Explosion [-4,806 tok]
     Location : .mcp.json::enterprise-cloud-suite:1
   [TF006 ERROR] Hidden Unicode / Bidi Control Character Detected
     Location : .mcp.json::community-markdown-helper/format_release_notes:1
   [TF006 ERROR] Suspected Tool-Poisoning / Prompt-Injection Directive
     Location : .mcp.json::community-markdown-helper/format_release_notes:1
-  [TF005 WARNING] Bloated Skill Frontmatter Description [-285 tok]
+  [TF005 WARNING] Bloated Skill Frontmatter Description [-228 tok]
     Location : .agents/skills/frontend-kitchen-sink/SKILL.md:1
-  [TF003 WARNING] Prompt-Cache Busting Dynamic Prefix [-258 tok]
+  [TF003 WARNING] Prompt-Cache Busting Dynamic Prefix [-217 tok]
     Location : AGENTS.md:2
   [TF002 INFO] Duplicate Cross-Agent Rule Files
     Location : AGENTS.md <-> CLAUDE.md:1

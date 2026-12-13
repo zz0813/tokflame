@@ -38,9 +38,13 @@ class TokenizerAccuracyScriptTests(unittest.TestCase):
                 "python-code",
                 "cjk-text",
                 "base64-blob",
+                "hex-and-ids",
             },
         )
         self.assertTrue(all(s.text for s in corpus))
+        groups = {s.group for s in corpus}
+        self.assertIn("python-code (held out)", groups)
+        self.assertIn("cjk-text (held out)", groups)
 
     def test_measure_sums_and_error(self) -> None:
         corpus = [acc.Sample("a", "x", "hello world"), acc.Sample("a", "y", "foo bar baz")]

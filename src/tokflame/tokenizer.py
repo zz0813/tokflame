@@ -7,6 +7,7 @@ and CJK text so `uvx tokflame` works instantly offline with zero mandatory depen
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
@@ -220,14 +221,48 @@ _FAMILY_SPLIT_RE = re.compile(r"[-._]")
 
 DEFAULT_MODEL = "claude-4-sonnet"
 
-# Precompiled lexical splitters matching BPE word/punctuation/number/CJK boundaries.
-_TOKEN_CHUNK_RE = re.compile(
-    r"""[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]"""
-    r"""|[A-Za-z]+(?:'[A-Za-z]+)?"""
-    r"""|\d{1,3}"""
-    r"""|[^\sA-Za-z0-9\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]"""
-    r"""|\n+""",
+# Zero-dependency estimator, calibrated against tiktoken `o200k_base` (see
+# scripts/tokenizer_accuracy.py). Text is first split with the same pre-tokenizer rules as
+# o200k_base (words with an optional leading space or punctuation mark, digit groups of up to
+# three, punctuation runs, newline runs, space runs); each piece is then priced by what it is.
+_UPPER = "A-ZÀ-ÖØ-ÞΑ-ΩА-Я"
+_PIECE_PREFIX = r"(?:[^\r\n\w]|_)"
+_PIECE_LOWER = rf"[^\W\d_{_UPPER}]"
+_PIECE_CONTRACTION = r"(?:'[sStTmMdD]|'[rR][eE]|'[vV][eE]|'[lL][lL])?"
+_PRETOKEN_RE = re.compile(
+    rf"{_PIECE_PREFIX}?[{_UPPER}]*{_PIECE_LOWER}+{_PIECE_CONTRACTION}"
+    rf"|{_PIECE_PREFIX}?[{_UPPER}]+{_PIECE_LOWER}*{_PIECE_CONTRACTION}"
+    r"|\d{1,3}"
+    r"| ?(?:[^\s\w]|_)+[\r\n/]*"
+    r"|\s*[\r\n]+"
+    r"|\s+(?!\S)"
+    r"|\s+"
 )
+_CONTRACTION_TAIL_RE = re.compile(r"'[A-Za-z]{1,2}$")
+_CONSONANT_RUN_RE = re.compile(r"[^aeiouyAEIOUY]{6,}")
+_BASE64_RUN_RE = re.compile(r"[A-Za-z0-9+/=_-]{32,}")
+_BASE64_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-")
+_VOWELS = frozenset("aeiouyAEIOUY")
+
+# Tokens per piece. Fitted on the benchmark's "fitted" samples; the "held-out" samples were
+# not used to choose these numbers.
+_WORD_FREE_LEN_SPACED = 8  # " word": one token up to this many letters
+_WORD_FREE_LEN_BARE = 10  # identifier part ("description", "_tokens"): one token up to this
+_WORD_EXTRA_LETTERS_PER_TOKEN = 4.0  # longer words: one more token per this many letters
+_RANDOM_LETTERS_PER_TOKEN = 2.4  # letter runs that do not look like words
+_RANDOM_MAX_VOWEL_SHARE = 0.1
+_PUNCT_CHARS_PER_TOKEN = 2.0  # mixed punctuation such as `":`, `{"`, `"},`
+_REPEATED_PUNCT_CHARS_PER_TOKEN = 8.0  # runs of one character such as `-----`
+_PUNCT_NEWLINE_EXTRA = 0.5  # punctuation followed by newlines, e.g. "```\n\n"
+_SYMBOL_TOKENS = 1.0  # each non-ASCII symbol or emoji
+_PREFIX_TOKENS = 1.0  # an ASCII mark glued to a word that rarely merges with it ("`name")
+# Marks that o200k_base commonly merges into the following word: " the", "_name", ".get", "(self"
+_MERGING_PREFIXES = frozenset(" _.(\"'/-@$#[<{:,\t")
+_HAN_TOKENS = 0.88  # per Chinese character
+_KANA_TOKENS = 0.62  # per Japanese kana
+_HANGUL_TOKENS = 0.75  # per Korean syllable
+_OTHER_LETTER_TOKENS = 0.33  # per accented, Greek or Cyrillic letter
+_BASE64_CHARS_PER_TOKEN = 1.47
 
 _tiktoken_encoder: Any = None
 _tiktoken_checked: bool = False
@@ -321,11 +356,11 @@ def count_tokens(
 ) -> int:
     """Count (or deterministically estimate) BPE tokens for `text`.
 
-    The zero-dependency `bpe-calibrated` estimator handles:
-    - CamelCase / snake_case / long identifier subword splits in JSON Schema & code
-    - Punctuation runs (`{}[]":,`) common in MCP tool definitions
-    - CJK ideographs (~1.2-1.5 BPE tokens per character)
-    - Base64 / high-entropy blobs (~1 token per 2.6 characters)
+    Without tiktoken, the zero-dependency `bpe-calibrated` estimator splits text with
+    o200k_base's pre-tokenizer rules and prices each piece: dictionary-like words and
+    identifier parts, letter runs that do not look like words, digit groups, punctuation
+    runs, CJK characters and base64 blobs. Calibrated against o200k_base only; see
+    scripts/tokenizer_accuracy.py for the measured error per content type.
     """
     if not text:
         return 0
@@ -337,34 +372,107 @@ def count_tokens(
             return max(1, round(raw_count * 1.04))
         return max(1, raw_count)
 
-    # Fast high-entropy / base64 path for huge embedded blobs (>16 KB single lines)
-    if len(text) > 16_384 and " " not in text[:2048]:
-        return max(1, round(len(text) / 2.65))
-
-    total = 0.0
-    for match in _TOKEN_CHUNK_RE.finditer(text):
-        tok = match.group(0)
-        length = len(tok)
-        first = tok[0]
-        if "\u4e00" <= first <= "\u9fff" or "\u3040" <= first <= "\u30ff" or "\uac00" <= first <= "\ud7af":
-            total += 1.35
-        elif first.isalpha():
-            if length <= 4:
-                total += 1.0
-            elif length <= 9:
-                # Account for camelCase transitions inside medium identifiers
-                uppers = sum(1 for ch in tok[1:] if ch.isupper())
-                total += 1.0 + (0.55 * uppers) + (0.25 if length > 7 else 0.0)
-            else:
-                total += max(1.5, length / 4.3)
-        elif first.isdigit() or first == "\n":
-            total += 1.0
-        else:
-            total += 0.82
-
+    total = _estimate_tokens(text)
     if model is not None and model.name.startswith("claude"):
         total *= 1.04
     elif model is not None and model.name.startswith("gemini"):
         total *= 0.98
-
     return max(1, round(total))
+
+
+def _looks_like_base64(run: str) -> bool:
+    return (
+        any(ch.isupper() for ch in run)
+        and any(ch.islower() for ch in run)
+        and any(ch.isdigit() for ch in run)
+    )
+
+
+def _estimate_tokens(text: str) -> float:
+    # Huge single-line blobs (inline images, minified secrets) are priced by length alone.
+    if len(text) > 16_384 and _BASE64_CHARS.issuperset(text[:2048]) and _looks_like_base64(text[:2048]):
+        return len(text) / _BASE64_CHARS_PER_TOKEN
+    total = 0.0
+    last = 0
+    for match in _BASE64_RUN_RE.finditer(text):
+        run = match.group(0)
+        if _looks_like_base64(run):
+            total += _estimate_plain(text[last : match.start()]) + len(run) / _BASE64_CHARS_PER_TOKEN
+            last = match.end()
+    return total + _estimate_plain(text[last:])
+
+
+def _estimate_plain(text: str) -> float:
+    total = 0.0
+    for match in _PRETOKEN_RE.finditer(text):
+        piece = match.group(0)
+        first = piece[0]
+        if first.isdigit() or piece.isspace():
+            total += 1.0
+            continue
+        core = piece if first.isalpha() else piece[1:]
+        if core and core[0].isalpha():
+            total += _letters_tokens(_CONTRACTION_TAIL_RE.sub("", core), spaced=first == " ")
+            if not first.isalpha() and first not in _MERGING_PREFIXES:
+                # e.g. "`name", a CJK comma or an em dash before a word: the mark is usually a token of its own
+                total += _SYMBOL_TOKENS if ord(first) >= 128 else _PREFIX_TOKENS
+            continue
+        total += _punctuation_tokens(piece)
+    return total
+
+
+def _letters_tokens(core: str, *, spaced: bool) -> float:
+    total = 0.0
+    start = -1
+    for i, ch in enumerate(core):
+        code = ord(ch)
+        if code < 128:
+            if start < 0:
+                start = i
+            continue
+        if start >= 0:
+            total += _ascii_word_tokens(core[start:i], spaced=spaced)
+            start = -1
+        if 0x4E00 <= code <= 0x9FFF or 0x3400 <= code <= 0x4DBF or 0xF900 <= code <= 0xFAFF:
+            total += _HAN_TOKENS
+        elif 0x3040 <= code <= 0x30FF:
+            total += _KANA_TOKENS
+        elif 0xAC00 <= code <= 0xD7AF or 0x1100 <= code <= 0x11FF:
+            total += _HANGUL_TOKENS
+        else:
+            total += _OTHER_LETTER_TOKENS
+    if start >= 0:
+        total += _ascii_word_tokens(core[start:], spaced=spaced)
+    return max(total, 1.0)
+
+
+def _ascii_word_tokens(word: str, *, spaced: bool) -> float:
+    length = len(word)
+    if length <= 3:
+        return 1.0
+    vowels = sum(1 for ch in word if ch in _VOWELS)
+    if (length >= 5 and vowels < _RANDOM_MAX_VOWEL_SHARE * length) or _CONSONANT_RUN_RE.search(word):
+        return max(1.0, length / _RANDOM_LETTERS_PER_TOKEN)
+    free = _WORD_FREE_LEN_SPACED if spaced else _WORD_FREE_LEN_BARE
+    if length <= free:
+        return 1.0
+    return 1.0 + (length - free) / _WORD_EXTRA_LETTERS_PER_TOKEN
+
+
+def _punctuation_tokens(piece: str) -> float:
+    body = piece.lstrip(" ")
+    stripped = body.rstrip("\r\n")
+    has_newline_tail = len(stripped) < len(body)
+    stripped = stripped.rstrip("/") or stripped
+    if not stripped:
+        return 1.0
+    ascii_part = "".join(ch for ch in stripped if ord(ch) < 128)
+    tokens = (len(stripped) - len(ascii_part)) * _SYMBOL_TOKENS
+    if ascii_part:
+        per_token = (
+            _REPEATED_PUNCT_CHARS_PER_TOKEN if len(set(ascii_part)) == 1 else _PUNCT_CHARS_PER_TOKEN
+        )
+        tokens += math.ceil(len(ascii_part) / per_token)
+    if has_newline_tail and len(stripped) > 1:
+        tokens += _PUNCT_NEWLINE_EXTRA
+    return max(1.0, tokens)

@@ -8,7 +8,8 @@ Usage:
 
 The corpus is built from files in this repository (Markdown docs, Python source), the
 built-in demo workspace (agent rule files, SKILL.md, MCP tool schemas) and a few fixed
-samples (Traditional Chinese, Japanese, base64). Nothing is downloaded except the
+samples (Traditional and Simplified Chinese, Japanese, Korean, base64, hex ids). Rows marked
+"(held out)" are samples the estimator was not tuned on. Nothing is downloaded except the
 encoding file that tiktoken fetches on first use.
 
 Only `o200k_base` (OpenAI) is measured. Anthropic and Google do not publish their
@@ -39,7 +40,33 @@ _CJK_SAMPLES: tuple[str, ...] = (
     "這個專案使用台灣時區記錄每日的交易紀錄，所有時間戳記都必須轉換成協調世界時之後再寫入資料庫。",
     "如果工具回傳的結果超過一萬個字元，請先摘要重點，再把完整內容存成檔案，避免占滿上下文視窗。",
     "変更をコミットする前に、すべてのテストが通ることを確認してください。設定ファイルは手で編集しないこと。",
+    # Longer passages written for this benchmark. Held out: not used to fit the estimator.
+    "## 開發規範\n\n"
+    "1. 所有新功能都必須附上單元測試，覆蓋率不得低於百分之八十。\n"
+    "2. 提交訊息請用英文撰寫，第一行不超過七十二個字元，內文說明修改原因而不是修改內容。\n"
+    "3. 不要直接修改 `config/production.yaml`，改動設定請先在測試環境驗證，再由維護者合併。\n"
+    "4. 遇到相依套件版本衝突時，先查看變更紀錄，確認沒有破壞性變更之後才升級。\n\n"
+    "程式碼審查時，請特別注意錯誤處理、邊界條件以及執行緒安全。若函式超過五十行，"
+    "請考慮拆成較小的單元，讓每個函式只負責一件事。",
+    "我們的回測框架會先讀取歷史行情資料，依照策略設定產生進出場訊號，再以逐筆成交的方式模擬下單。"
+    "手續費與交易稅都會計入成本，滑價則依照當時的買賣價差估算。回測結束後，系統會輸出報酬率、"
+    "最大回撤、勝率與盈虧比等指標，並把每一筆交易明細存成試算表，方便事後檢查。",
+    "所有接口返回的时间均为协调世界时，客户端需要自行转换为本地时区。请求失败时，服务器会返回统一格式的错误对象，"
+    "其中包含错误代码、可读的错误信息以及用于排查问题的请求编号。调用方应当根据错误代码决定是否重试，"
+    "不要依赖错误信息的文字内容。",
+    "このリポジトリでは、プルリクエストを作成する前に必ずリンターと型チェックを実行してください。"
+    "大きな変更を加える場合は、まずイシューを立てて設計について相談してから実装に取りかかるようにしましょう。"
+    "ドキュメントの更新も忘れずに行ってください。",
+    "이 저장소에 기여하기 전에 기여 가이드를 읽어 주세요. 모든 변경 사항은 테스트를 통과해야 하며, "
+    "커밋 메시지는 변경 이유를 명확하게 설명해야 합니다. 큰 기능을 추가할 때는 먼저 이슈를 열어 논의해 주세요.",
 )
+
+
+# The estimator's constants were chosen on these samples' o200k_base counts (README, docs,
+# src/tokflame, the demo workspace, the first four CJK lines and the base64 blobs). Samples
+# marked held_out were added afterwards and are reported in their own rows, so the table shows
+# how the estimate does on text it was not tuned on.
+_FITTED_CJK_SAMPLES = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +74,11 @@ class Sample:
     category: str
     name: str
     text: str
+    held_out: bool = False
+
+    @property
+    def group(self) -> str:
+        return f"{self.category} (held out)" if self.held_out else self.category
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,9 +131,20 @@ def build_corpus(repo_root: Path = REPO_ROOT) -> list[Sample]:
     for path in sorted((repo_root / "src" / "tokflame").glob("*.py")):
         rel = path.relative_to(repo_root).as_posix()
         samples.append(Sample("python-code", rel, path.read_text(encoding="utf-8")))
+    for path in sorted((repo_root / "tests").glob("*.py")):
+        rel = path.relative_to(repo_root).as_posix()
+        samples.append(Sample("python-code", rel, path.read_text(encoding="utf-8"), held_out=True))
 
     for i, text in enumerate(_CJK_SAMPLES, 1):
-        samples.append(Sample("cjk-text", f"cjk-{i}", text))
+        samples.append(Sample("cjk-text", f"cjk-{i}", text, held_out=i > _FITTED_CJK_SAMPLES))
+
+    ids = [hashlib.sha256(f"id-{i}".encode()).hexdigest() for i in range(40)]
+    uuids = [
+        "-".join((h[:8], h[8:12], h[12:16], h[16:20], h[20:32]))
+        for h in (hashlib.md5(f"uuid-{i}".encode()).hexdigest() for i in range(40))
+    ]
+    samples.append(Sample("hex-and-ids", "sha256-hashes", "\n".join(ids), held_out=True))
+    samples.append(Sample("hex-and-ids", "uuids", json.dumps({"ids": uuids}, indent=2), held_out=True))
 
     for size in (600, 3_000, 20_000):
         blob = b"".join(hashlib.sha256(f"{size}-{i}".encode()).digest() for i in range(size // 32 + 1))
@@ -114,7 +157,7 @@ def measure(samples: list[Sample], exact_count: Callable[[str], int]) -> list[Ca
     for sample in samples:
         exact = exact_count(sample.text)
         estimate = count_tokens(sample.text, prefer_heuristic=True)
-        grouped.setdefault(sample.category, []).append((sample, exact, estimate))
+        grouped.setdefault(sample.group, []).append((sample, exact, estimate))
 
     results: list[CategoryResult] = []
     for category, rows in grouped.items():

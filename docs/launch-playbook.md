@@ -12,7 +12,7 @@
 | Day | Focus | Concrete Deliverables & Actions | Timing (`UTC+8`) |
 | :-: | :--- | :--- | :--- |
 | **Day 1** | **Repo & PyPI Publishing** | Repo is `zz0813/tokflame`; set About description + 20 topics; configure PyPI Trusted Publisher OIDC; push `v0.1.0` tag so `uvx tokflame --demo` works globally in `<1s`. | Afternoon |
-| **Day 2** | **12-Second Hero GIF & Real-World Benchmarks** | Record `docs/demo.gif` (terminal `uvx tokflame --demo` → opening `flame.html` → zooming into the demo's 7,237-token MCP server); scan 5 famous public OSS agent repos and prepare anonymized "Before/After" flamegraph SVGs. | Afternoon |
+| **Day 2** | **12-Second Hero GIF & Real-World Benchmarks** | Record `docs/demo.gif` (terminal `uvx tokflame --demo` → opening `flame.html` → zooming into the demo's 5,654-token MCP server); scan 5 famous public OSS agent repos and prepare anonymized "Before/After" flamegraph SVGs. | Afternoon |
 | **Day 3** | **Soft Launch & Awesome-List PRs** | Open clean, single-entry PRs to `punkpeye/awesome-mcp-servers`, `appcypher/awesome-mcp-servers`, and Claude Code / Codex community tool directories; share early preview in MCP Discord `#showcase` for friendly feedback before HN. | 21:00–23:00 |
 | **Day 4** | **Show HN Launch Day (Primary Catalyst)** | Submit **Show HN** post (draft below); stay active in thread answering every comment on tokenizer accuracy, KV-cache page math, and MCP lazy loading with technical humility; ship `v0.1.1` same night if any edge-case bug surfaces. | **21:45 `UTC+8`** *(08:45 US ET)* |
 | **Day 5** | **X (Twitter) Visual Flamegraph Thread + `r/LocalLLaMA`** | Publish 4-post X thread leading with the SVG/HTML flamegraph comparison + reply hook (*"Drop a screenshot of `uvx tokflame .` on your repo"*); post technical prompt-cache invalidation breakdown to `r/LocalLLaMA`. | **22:00 `UTC+8`** |
@@ -79,7 +79,7 @@ Meet tokflame 🔥 — Speedscope & Lighthouse for AI coding agents (Codex, Clau
 ```text
 Three silent problems it looks for:
 
-1️⃣ Eager MCP schemas injecting `[N]` JSON Schema tokens before Turn 1 (the demo's worst server: 7,237)
+1️⃣ Eager MCP schemas injecting `[N]` JSON Schema tokens before Turn 1 (the demo's worst server: 5,654)
 2️⃣ Non-deterministic MCP `tools/list` ordering busting the prefix cache mid-session
 3️⃣ Bloated SKILL.md YAML frontmatter (loaded on EVERY turn, unlike the lazy Markdown body)
 ```
