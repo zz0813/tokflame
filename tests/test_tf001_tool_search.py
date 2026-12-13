@@ -8,6 +8,7 @@ import unittest
 from tokflame.agents import MCP_TOOL_SEARCH_AGENTS, SHARED, defers_mcp_tools
 from tokflame.models import Severity
 from tokflame.render import render_scan_markdown, render_scan_text
+from tokflame.rules import tf001_eager_mcp_schema as tf001
 from tokflame.scanner import analyze_workspace_files
 from tokflame.tokenizer import get_model_profile
 
@@ -59,9 +60,20 @@ class ToolSearchDataTests(unittest.TestCase):
 
 
 class Tf001ToolSearchTests(unittest.TestCase):
+    """No workspace MCP file is read by Claude Code alone (Copilot reads `.mcp.json` too), so the
+    "may load" path is checked by re-running the rule on a server node read only by Claude Code."""
+
+    def _claude_only(self, cfg: str):  # type: ignore[no-untyped-def]
+        report, _ = _tf001({".mcp.json": cfg})
+        for surface in report.root.children:
+            for server in surface.children:
+                if surface.meta.get("surface") == "mcp":
+                    server.meta["agents"] = ["claude-code"]
+        return report, tf001.check(report.root, [])
+
     def test_claude_code_server_is_one_level_lower_with_nothing_reclaimable(self) -> None:
         cfg = _heavy_server_config(24)
-        _, claude = _tf001({".mcp.json": cfg})
+        _, claude = self._claude_only(cfg)
         _, cursor = _tf001({".cursor/mcp.json": cfg})
         self.assertEqual(len(claude), 1)
         self.assertEqual(len(cursor), 1)
@@ -74,13 +86,21 @@ class Tf001ToolSearchTests(unittest.TestCase):
 
     def test_mid_size_claude_code_server_is_info(self) -> None:
         cfg = _heavy_server_config(14)
-        report, claude = _tf001({".mcp.json": cfg})
+        report, claude = self._claude_only(cfg)
         _, cursor = _tf001({".cursor/mcp.json": cfg})
         tokens = report.agent_cold_start["claude-code"]
         self.assertGreaterEqual(tokens, 2_500)
         self.assertLess(tokens, 5_000)
         self.assertEqual(cursor[0].severity, Severity.WARNING)
         self.assertEqual(claude[0].severity, Severity.INFO)
+
+    def test_mcp_json_loads_up_front_for_copilot_with_a_claude_code_note(self) -> None:
+        report, found = _tf001({".mcp.json": _heavy_server_config(24)})
+        self.assertEqual(found[0].severity, Severity.ERROR)
+        self.assertGreater(found[0].wasted_tokens, 0)
+        self.assertIn("claude-code defers these", found[0].message)
+        self.assertIn("copilot", report.agent_cold_start)
+        self.assertGreater(report.deferrable_mcp_tokens["claude-code"], 5_000)
 
     def test_shared_config_keeps_up_front_wording(self) -> None:
         _, found = _tf001({"tools/mcp.json": _heavy_server_config(24)})

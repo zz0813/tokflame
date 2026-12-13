@@ -62,10 +62,10 @@ class FixPlanTests(unittest.TestCase):
         (edit,) = plan_agents_md_fixes({"AGENTS.md": AGENTS, ".cursorrules": extra}).edits
         self.assertEqual(edit.after, "## Code standards\n\n- Cursor: keep composer answers short.\n")
 
-    def test_agent_that_neither_reads_agents_md_nor_imports_gets_a_note(self) -> None:
-        plan = plan_agents_md_fixes({"AGENTS.md": AGENTS, ".windsurfrules": SHARED})
-        self.assertEqual(plan.edits, [])
-        self.assertIn(".windsurfrules", plan.notes[0])
+    def test_windsurfrules_is_trimmed_since_windsurf_and_cline_read_agents_md(self) -> None:
+        (edit,) = plan_agents_md_fixes({"AGENTS.md": AGENTS, ".windsurfrules": SHARED}).edits
+        self.assertEqual(edit.path, ".windsurfrules")
+        self.assertIsNone(edit.after)
 
     def test_without_agents_md_only_a_note(self) -> None:
         plan = plan_agents_md_fixes({"CLAUDE.md": CLAUDE, "GEMINI.md": SHARED})

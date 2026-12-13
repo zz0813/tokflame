@@ -18,8 +18,10 @@ from tokflame.agents import (
     import_targets,
     is_mcp_config,
     is_remote_server,
+    loads_at_session_start,
     mcp_config_agents,
     parse_mcp_servers,
+    rule_activation,
     rule_file_info,
     skill_agents,
 )
@@ -235,7 +237,12 @@ def analyze_workspace_files(
             if norm == "CLAUDE.md" and not has_root_agents_md:
                 owners = (*owners, "opencode")  # OpenCode falls back to CLAUDE.md
             rule_node = _dissect_markdown_rule_file(norm, content, model)
-            if not eager:
+            activation = rule_activation(norm) if eager else ""
+            if activation and not loads_at_session_start(activation, content):
+                eager = False
+                _make_lazy(rule_node)
+                rule_node.meta["loaded"] = "when its frontmatter conditions match"
+            elif not eager:
                 _make_lazy(rule_node)
                 rule_node.meta["loaded"] = "when the agent works in this folder"
             rule_node.meta["agents"] = sorted(owners)
@@ -322,9 +329,10 @@ def analyze_workspace_files(
         targets.extend(srv_targets)
         targets.append(_server_config_target(entry.config_path, entry.name, srv_def))
         ledger.add(entry.location, srv_node.total_tokens, entry.agents)
-        if srv_node.total_tokens and defers_mcp_tools(entry.agents):
+        if srv_node.total_tokens:
             for agent in entry.agents:
-                deferrable[agent] = deferrable.get(agent, 0) + srv_node.total_tokens
+                if defers_mcp_tools((agent,)):
+                    deferrable[agent] = deferrable.get(agent, 0) + srv_node.total_tokens
         if srv_node.meta.get("unprobed") and not srv_node.meta.get("lazy"):
             unmeasured.append(entry.location)
             targets.append(

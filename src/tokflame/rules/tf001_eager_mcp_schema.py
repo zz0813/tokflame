@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tokflame.agents import defers_mcp_tools
+from tokflame.agents import MCP_TOOL_SEARCH_AGENTS, defers_mcp_tools
 from tokflame.models import Diagnostic, FlameNode, Severity
 from tokflame.rules.base import Rule, RuleTargetText
 
@@ -27,13 +27,20 @@ def check(root: FlameNode, targets: list[RuleTargetText]) -> list[Diagnostic]:
             if isinstance(agents, list) and defers_mcp_tools(agents):
                 findings.append(_may_load(server_node, tok, ", ".join(agents)))
             else:
-                findings.append(_loads_up_front(server_node, tok))
+                deferring = sorted(a for a in agents if a in MCP_TOOL_SEARCH_AGENTS) if isinstance(agents, list) else []
+                findings.append(_loads_up_front(server_node, tok, deferring))
     return findings
 
 
-def _loads_up_front(server_node: FlameNode, tok: int) -> Diagnostic:
+def _loads_up_front(server_node: FlameNode, tok: int, deferring: list[str]) -> Diagnostic:
     tool_count = len(server_node.children)
     location = server_node.path or server_node.name
+    # e.g. `.mcp.json`: Copilot loads it up front, Claude Code defers it with tool search
+    note = (
+        f" ({', '.join(deferring)} defers these until a tool is used, by default on supported models.)"
+        if deferring
+        else ""
+    )
     if tok >= ERROR_TOKENS:
         return Diagnostic(
             rule_id="TF001",
@@ -41,7 +48,7 @@ def _loads_up_front(server_node: FlameNode, tok: int) -> Diagnostic:
             title="Eager MCP Schema Explosion",
             message=(
                 f"MCP server '{server_node.name}' injects {tok:,} eager schema tokens "
-                f"across {tool_count} tools on every cold turn."
+                f"across {tool_count} tools on every cold turn.{note}"
             ),
             location=location,
             wasted_tokens=round(tok * ERROR_RECLAIM_SHARE),
@@ -56,7 +63,7 @@ def _loads_up_front(server_node: FlameNode, tok: int) -> Diagnostic:
         title="Heavy Eager MCP Schema Footprint",
         message=(
             f"MCP server '{server_node.name}' consumes {tok:,} eager schema tokens "
-            f"({tool_count} tools) before turn 1."
+            f"({tool_count} tools) before turn 1.{note}"
         ),
         location=location,
         wasted_tokens=round(tok * WARNING_RECLAIM_SHARE),

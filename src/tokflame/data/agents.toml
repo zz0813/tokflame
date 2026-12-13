@@ -8,11 +8,26 @@
 # pull request, and add a case to tests/test_agent_coverage.py.
 
 [agents]
+# "windsurf" is Windsurf / Devin Desktop (Devin Local): its docs moved to docs.devin.ai.
 ids = ["claude-code", "codex", "gemini-cli", "opencode", "cursor", "copilot", "windsurf", "cline"]
 
 # Root-level instruction files that the agent puts in context at session start.
+# Checked against each agent's documentation on 2026-12-13:
+# - Cursor (cursor.com/docs, now served at docs.grok.com/build/agents-window/rules): AGENTS.md.
+#   `.cursorrules` is no longer in the docs; it is still counted as a legacy file.
+# - Copilot (code.visualstudio.com/docs/agents/reference/custom-instructions-reference):
+#   `.github/copilot-instructions.md` and AGENTS.md. The cloud agent can use a root CLAUDE.md or
+#   GEMINI.md instead; that alternative is not counted.
+# - Windsurf / Devin Desktop (docs.devin.ai/desktop/devin-local/customizations): AGENTS.md,
+#   AGENTS.local.md and AGENT.md are always-on rules; legacy `.windsurfrules` is imported.
+# - Cline (docs.cline.bot/customization/cline-rules): AGENTS.md at the root, and it detects
+#   `.cursorrules` and `.windsurfrules`.
+# - Gemini CLI (geminicli.com/docs/cli/gemini-md): GEMINI.md; AGENTS.md only when the user lists it
+#   in `context.fileName`, which is not counted.
 [eager_rule_files]
-"AGENTS.md" = ["codex", "opencode", "cursor", "copilot"]
+"AGENTS.md" = ["codex", "opencode", "cursor", "copilot", "windsurf", "cline"]
+"AGENTS.local.md" = ["windsurf"]
+"AGENT.md" = ["windsurf"]
 "AGENTS.override.md" = ["codex"]
 ".codex/AGENTS.md" = ["codex"]
 ".codex/instructions.md" = ["codex"]
@@ -20,35 +35,60 @@ ids = ["claude-code", "codex", "gemini-cli", "opencode", "cursor", "copilot", "w
 "CLAUDE.local.md" = ["claude-code"]
 ".claude/CLAUDE.md" = ["claude-code"]
 "GEMINI.md" = ["gemini-cli"]
-".cursorrules" = ["cursor"]
-".windsurfrules" = ["windsurf"]
+".cursorrules" = ["cursor", "cline"]
+".windsurfrules" = ["windsurf", "cline"]
 ".github/copilot-instructions.md" = ["copilot"]
 ".clinerules" = ["cline"]
 
-# Folders of rule files, all loaded at session start.
+# Folders of rule files. `activation` names whose frontmatter decides when a file is loaded:
+# - cursor: only `alwaysApply: true` is always included; others attach by glob, by the agent's
+#   choice or by @-mention. Cursor ignores plain `.md` files in `.cursor/rules`.
+# - copilot: `applyTo` globs; no `applyTo` means the file is used only on demand or by hand.
+# - windsurf: `trigger: always_on` (or no trigger) is in every session; glob, model_decision and
+#   manual rules load later.
+# - cline: rules with `paths` frontmatter load only when matching files are open.
+# Files that do not load at session start are counted as lazy.
 [[rule_dirs]]
 prefix = ".cursor/rules/"
-suffixes = [".mdc", ".md"]
+suffixes = [".mdc"]
 agents = ["cursor"]
+activation = "cursor"
 
 [[rule_dirs]]
 prefix = ".windsurf/rules/"
 suffixes = [".md"]
 agents = ["windsurf"]
+activation = "windsurf"
+
+[[rule_dirs]]
+prefix = ".devin/rules/"
+suffixes = [".md"]
+agents = ["windsurf"]
+activation = "windsurf"
 
 [[rule_dirs]]
 prefix = ".github/instructions/"
 suffixes = [".instructions.md"]
 agents = ["copilot"]
+activation = "copilot"
 
 [[rule_dirs]]
 prefix = ".clinerules/"
 suffixes = [".md"]
 agents = ["cline"]
+activation = "cline"
+
+[[rule_dirs]]
+prefix = ".cline/rules/"
+suffixes = [".md"]
+agents = ["cline"]
+activation = "cline"
 
 # File names that, in a subfolder, are only read once the agent works in that folder.
 [nested_rule_names]
-"AGENTS.md" = ["codex", "opencode", "cursor", "copilot"]
+"AGENTS.md" = ["codex", "opencode", "cursor", "copilot", "windsurf"]
+"AGENTS.local.md" = ["windsurf"]
+"AGENT.md" = ["windsurf"]
 "AGENTS.override.md" = ["codex"]
 "CLAUDE.md" = ["claude-code"]
 "CLAUDE.local.md" = ["claude-code"]
@@ -69,16 +109,20 @@ prefix = ".claude/commands/"
 kind = "command"
 agents = ["claude-code"]
 
-# Skill folders as documented by each agent (checked 2026-12-13):
-# Codex reads `.agents/skills`; Gemini CLI reads `.gemini/skills` and its alias
-# `.agents/skills`; OpenCode reads `.opencode/skills`, `.claude/skills` and `.agents/skills`.
+# Skill folders as documented by each agent (checked 2026-12-13). Only each skill's name and
+# description is loaded up front.
+# Codex: `.agents/skills`. Gemini CLI: `.gemini/skills` and its alias `.agents/skills`.
+# OpenCode: `.opencode/skills`, `.claude/skills`, `.agents/skills`. Cursor: `.cursor/skills`,
+# `.agents/skills`, `.claude/skills`, `.codex/skills`. Copilot: `.github/skills`, `.claude/skills`,
+# `.agents/skills`. Windsurf / Devin: `.devin/skills`, `.agents/skills`, `.windsurf/skills`.
+# Cline: `.cline/skills`, `.clinerules/skills`, `.claude/skills`, `.agents/skills`.
 [[skill_dirs]]
 prefix = ".claude/skills/"
-agents = ["claude-code", "opencode"]
+agents = ["claude-code", "opencode", "cursor", "copilot", "cline"]
 
 [[skill_dirs]]
 prefix = ".agents/skills/"
-agents = ["codex", "gemini-cli", "opencode"]
+agents = ["codex", "gemini-cli", "opencode", "cursor", "copilot", "windsurf", "cline"]
 
 [[skill_dirs]]
 prefix = ".gemini/skills/"
@@ -92,10 +136,42 @@ agents = ["opencode"]
 prefix = ".opencode/skill/"
 agents = ["opencode"]
 
+[[skill_dirs]]
+prefix = ".cursor/skills/"
+agents = ["cursor"]
+
+[[skill_dirs]]
+prefix = ".codex/skills/"
+agents = ["cursor"]
+
+[[skill_dirs]]
+prefix = ".github/skills/"
+agents = ["copilot"]
+
+[[skill_dirs]]
+prefix = ".devin/skills/"
+agents = ["windsurf"]
+
+[[skill_dirs]]
+prefix = ".windsurf/skills/"
+agents = ["windsurf"]
+
+[[skill_dirs]]
+prefix = ".cline/skills/"
+agents = ["cline"]
+
+[[skill_dirs]]
+prefix = ".clinerules/skills/"
+agents = ["cline"]
+
 # MCP server config files. Any other file named `mcp.json` in a subfolder is read too, with an
 # unknown owner.
+# Copilot in VS Code reads the portable `.mcp.json`; VS Code forwards `.vscode/mcp.json` servers
+# to it. Windsurf / Devin reads `.devin/mcp_config.json`. Cline documents only a global MCP file.
 [mcp_config_files]
-".mcp.json" = ["claude-code"]
+".mcp.json" = ["claude-code", "copilot"]
+".devin/mcp_config.json" = ["windsurf"]
+".devin/mcp_config.local.json" = ["windsurf"]
 ".cursor/mcp.json" = ["cursor"]
 ".vscode/mcp.json" = ["copilot"]
 ".codex/config.toml" = ["codex"]

@@ -37,12 +37,24 @@ _EAGER_RULE_FILES: dict[str, tuple[str, ...]] = {
     for path, agents in _DATA["eager_rule_files"].items()
 }
 
-# Rule-file folders: (prefix, allowed suffixes, agents)
-_RULE_DIRS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = tuple(
+# How a rule folder's frontmatter decides when a file loads; see data/agents.toml.
+ACTIVATIONS = frozenset({"cursor", "copilot", "windsurf", "cline"})
+
+
+def _activation_of(entry: dict[str, Any]) -> str:
+    value = str(entry.get("activation", ""))
+    if value and value not in ACTIVATIONS:
+        raise ValueError(f"tokflame data file: {_FILE} rule_dirs {entry['prefix']} has unknown activation {value!r}")
+    return value
+
+
+# Rule-file folders: (prefix, allowed suffixes, agents, activation)
+_RULE_DIRS: tuple[tuple[str, tuple[str, ...], tuple[str, ...], str], ...] = tuple(
     (
         str(entry["prefix"]),
         str_tuple(entry["suffixes"], where=f"{_FILE} rule_dirs.suffixes"),
         _agents_of(entry["agents"], f"rule_dirs {entry['prefix']}"),
+        _activation_of(entry),
     )
     for entry in _DATA["rule_dirs"]
 )
@@ -77,16 +89,59 @@ MCP_CONFIG_FILES: dict[str, tuple[str, ...]] = {
 
 
 def rule_file_info(path: str) -> tuple[tuple[str, ...], bool] | None:
-    """(agents, eager) for an instruction file, or None when the path is not one."""
+    """(agents, eager) for an instruction file, or None when the path is not one.
+
+    For a rule folder whose frontmatter decides when a file loads, `eager` is the default before
+    the frontmatter is read; see `rule_activation` and `loads_at_session_start`.
+    """
     if path in _EAGER_RULE_FILES:
         return _EAGER_RULE_FILES[path], True
-    for prefix, suffixes, agents in _RULE_DIRS:
+    for prefix, suffixes, agents, _activation in _RULE_DIRS:
         if path.startswith(prefix) and path.endswith(suffixes):
             return agents, True
     base = posixpath.basename(path)
     if "/" in path and base in _NESTED_RULE_NAMES:
         return _NESTED_RULE_NAMES[base], False
     return None
+
+
+def rule_activation(path: str) -> str:
+    """Whose frontmatter rules decide when this rule-folder file loads ("" when always)."""
+    for prefix, suffixes, _agents, activation in _RULE_DIRS:
+        if path.startswith(prefix) and path.endswith(suffixes):
+            return activation
+    return ""
+
+
+_FRONTMATTER_RE = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
+_FIELD_RE = re.compile(r"^([A-Za-z_][\w-]*)[ \t]*:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+
+
+def frontmatter_fields(content: str) -> dict[str, str]:
+    """Top-level `key: value` pairs of a file's YAML frontmatter, values unquoted (no YAML parser)."""
+    match = _FRONTMATTER_RE.match(content)
+    if not match:
+        return {}
+    fields: dict[str, str] = {}
+    for key, value in _FIELD_RE.findall(match.group(1)):
+        fields[key] = value.strip().strip("'\"")
+    return fields
+
+
+def loads_at_session_start(activation: str, content: str) -> bool:
+    """Whether a rule-folder file is in context from the first turn, by its agent's frontmatter rules."""
+    if not activation:
+        return True
+    fields = frontmatter_fields(content)
+    if activation == "cursor":
+        return fields.get("alwaysApply", "").lower() == "true"
+    if activation == "copilot":
+        return fields.get("applyTo", "") in {"**", "**/*"}
+    if activation == "windsurf":
+        return fields.get("trigger", "always_on") in {"always_on", ""}
+    if activation == "cline":
+        return "paths" not in fields
+    return True
 
 
 def description_file_info(path: str) -> tuple[str, tuple[str, ...]] | None:

@@ -65,17 +65,18 @@ The cold start is counted **per agent**, because an agent never loads another ag
 | Codex CLI | `AGENTS.md`, `AGENTS.override.md` | `.agents/skills/*/SKILL.md` | `.codex/config.toml` (`[mcp_servers.*]`) |
 | Gemini CLI | `GEMINI.md`, plus files it `@imports` | `.gemini/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md` | `.gemini/settings.json` |
 | OpenCode | `AGENTS.md` (falls back to `CLAUDE.md` when there is no `AGENTS.md`) | `.opencode/skills/*/SKILL.md`, `.claude/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md` | `opencode.json` / `opencode.jsonc` (`mcp`) |
-| Cursor | `AGENTS.md`, `.cursorrules`, `.cursor/rules/*.mdc` | | `.cursor/mcp.json` |
-| GitHub Copilot | `AGENTS.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` | | `.vscode/mcp.json` |
-| Windsurf | `.windsurfrules`, `.windsurf/rules/*.md` | | |
-| Cline | `.clinerules` (file or folder) | | |
+| Cursor | `AGENTS.md`, `.cursor/rules/*.mdc` with `alwaysApply: true`, legacy `.cursorrules` | `.cursor/skills`, `.agents/skills`, `.claude/skills`, `.codex/skills` | `.cursor/mcp.json` |
+| GitHub Copilot | `AGENTS.md`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md` with `applyTo: "**"` | `.github/skills`, `.agents/skills`, `.claude/skills` | `.vscode/mcp.json`, `.mcp.json` |
+| Windsurf | `AGENTS.md`, `.windsurf/rules/*.md` and `.devin/rules/*.md` that are `always_on` (or have no `trigger`), `.windsurfrules` | `.windsurf/skills`, `.devin/skills`, `.agents/skills` | `.devin/mcp_config.json` |
+| Cline | `AGENTS.md`, `.clinerules` and `.cline/rules` (file or folder) without `paths`, `.cursorrules`, `.windsurfrules` | `.cline/skills`, `.clinerules/skills`, `.agents/skills`, `.claude/skills` | |
 
+- Checked against each vendor's docs on 2026-12-13; the links are next to each entry in `src/tokflame/data/agents.toml`.
 - `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` in subfolders are counted as lazy: agents read them only when they work in that folder.
+- Rule files that load only when their frontmatter matches (Cursor `globs` or no `alwaysApply`, Copilot `applyTo` narrower than `**`, Windsurf `glob`/`model_decision`/`manual`, Cline `paths`) are counted as lazy.
 - Skills in any other folder, `mcp.json`, and standalone tool snapshots have no single owner, so they are counted for every agent found in the workspace.
-- Cursor, Copilot, Windsurf and Cline are mapped from their rule files only; their skill and subagent features are not counted yet.
 - An `@path` import is counted once, for the agents that load the importing file, and only when the file is inside the workspace. `@` inside code spans and code blocks is ignored.
 - Servers switched off in their config (`enabled = false`, `"enabled": false`, `"disabled": true`) are skipped.
-- Claude Code's tool search loads MCP tool schemas only when a tool is used, by default on supported models. Its `.mcp.json` servers still count in its cold start, because they load up front when tool search is off or unavailable; the `May Defer` line (`agent_deferrable_mcp_tokens` in JSON) shows how much of that count it is, and `TF001` reports those servers one level lower with no reclaimable tokens.
+- Claude Code's tool search loads MCP tool schemas only when a tool is used, by default on supported models. Its `.mcp.json` servers still count in its cold start, because they load up front when tool search is off or unavailable; the `May Defer` line (`agent_deferrable_mcp_tokens` in JSON) shows how much of that count it is. Copilot reads `.mcp.json` too and is counted as loading it up front, so `TF001` still reports those servers at full level and notes that Claude Code defers them.
 
 ---
 

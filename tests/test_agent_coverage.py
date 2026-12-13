@@ -93,7 +93,8 @@ class RuleFileCoverageTests(unittest.TestCase):
         report = _scan(files)
         names = {n.name for s in report.root.children for n in s.children}
         self.assertTrue(set(files) <= names, names)
-        self.assertEqual(report.agent_cold_start.keys(), {"codex", "copilot", "windsurf", "cline"})
+        # `applyTo: '**/*.py'` loads only when Python files are in play, so Copilot loads nothing up front
+        self.assertEqual(report.agent_cold_start.keys(), {"codex", "windsurf", "cline"})
 
     def test_claude_subagents_load_description_eagerly_and_body_lazily(self) -> None:
         body = "You review SQL migrations.\n" * 40
@@ -110,6 +111,85 @@ class RuleFileCoverageTests(unittest.TestCase):
         self.assertGreater(report.lazy_pool_tokens, 300)
 
 
+class RuleActivationTests(unittest.TestCase):
+    def _lazy_and_eager(self, files: dict[str, str]) -> tuple[set[str], set[str]]:
+        report = _scan(files)
+        nodes = [n for s in report.root.children for n in s.children]
+        eager = {n.name for n in nodes if n.total_tokens > 0}
+        lazy = {n.name for n in nodes if n.total_tokens == 0 and n.total_lazy_tokens > 0}
+        return eager, lazy
+
+    def test_cursor_rules_load_up_front_only_with_always_apply(self) -> None:
+        eager, lazy = self._lazy_and_eager(
+            {
+                ".cursor/rules/always.mdc": "---\nalwaysApply: true\n---\nUse tabs.\n",
+                ".cursor/rules/ts.mdc": "---\nglobs: src/**/*.ts\nalwaysApply: false\n---\nStrict TS.\n",
+                ".cursor/rules/ask.mdc": "---\ndescription: Database conventions\n---\nUse migrations.\n",
+                ".cursor/rules/notes.md": "# Ignored by Cursor\n",
+            }
+        )
+        self.assertEqual(eager, {".cursor/rules/always.mdc"})
+        self.assertEqual(lazy, {".cursor/rules/ts.mdc", ".cursor/rules/ask.mdc"})
+
+    def test_copilot_instructions_load_up_front_only_for_every_file(self) -> None:
+        eager, lazy = self._lazy_and_eager(
+            {
+                ".github/instructions/all.instructions.md": '---\napplyTo: "**"\n---\nBe brief.\n',
+                ".github/instructions/py.instructions.md": "---\napplyTo: '**/*.py'\n---\nUse ruff.\n",
+                ".github/instructions/manual.instructions.md": "# No applyTo\n\nOnly by hand.\n",
+            }
+        )
+        self.assertEqual(eager, {".github/instructions/all.instructions.md"})
+        self.assertEqual(
+            lazy, {".github/instructions/py.instructions.md", ".github/instructions/manual.instructions.md"}
+        )
+
+    def test_windsurf_triggers_and_devin_rules(self) -> None:
+        eager, lazy = self._lazy_and_eager(
+            {
+                ".windsurf/rules/on.md": "---\ntrigger: always_on\n---\nAlways.\n",
+                ".windsurf/rules/plain.md": "# No frontmatter\n\nAlways too.\n",
+                ".devin/rules/glob.md": "---\ntrigger: glob\nglobs: '*.sql'\n---\nSQL style.\n",
+                ".devin/rules/pick.md": "---\ntrigger: model_decision\ndescription: Releases\n---\nSteps.\n",
+            }
+        )
+        self.assertEqual(eager, {".windsurf/rules/on.md", ".windsurf/rules/plain.md"})
+        self.assertEqual(lazy, {".devin/rules/glob.md", ".devin/rules/pick.md"})
+
+    def test_cline_rules_with_paths_are_conditional(self) -> None:
+        eager, lazy = self._lazy_and_eager(
+            {
+                ".clinerules/general.md": "# General\n\nBe brief.\n",
+                ".cline/rules/api.md": "---\npaths:\n  - src/api/**\n---\nAPI rules.\n",
+            }
+        )
+        self.assertEqual(eager, {".clinerules/general.md"})
+        self.assertEqual(lazy, {".cline/rules/api.md"})
+
+    def test_agents_md_reaches_windsurf_and_cline(self) -> None:
+        report = _scan({"AGENTS.md": "# Shared\n\nRun tests.\n"})
+        self.assertTrue({"windsurf", "cline", "cursor", "copilot"} <= report.agent_cold_start.keys())
+
+    def test_new_skill_and_mcp_paths(self) -> None:
+        skill = "---\nname: s\ndescription: Does a thing.\n---\nBody.\n"
+        report = _scan(
+            {
+                ".github/skills/s/SKILL.md": skill,
+                ".devin/skills/s/SKILL.md": skill,
+                ".cline/skills/s/SKILL.md": skill,
+                ".cursor/skills/s/SKILL.md": skill,
+                ".devin/mcp_config.json": json.dumps({"mcpServers": {"tracker": {"tools": [_TOOL]}}}),
+            }
+        )
+        self.assertEqual(report.agent_cold_start.keys(), {"copilot", "windsurf", "cline", "cursor"})
+        self.assertIn("tracker", _mcp_names(report))
+
+    def test_mcp_json_is_read_by_claude_code_and_copilot(self) -> None:
+        report = _scan({".mcp.json": json.dumps({"mcpServers": {"tracker": {"tools": [_TOOL]}}})})
+        self.assertEqual(report.agent_cold_start.keys(), {"claude-code", "copilot"})
+        self.assertEqual(set(report.deferrable_mcp_tokens), {"claude-code"})
+
+
 class PerAgentAccountingTests(unittest.TestCase):
     def test_rule_files_of_different_agents_are_not_summed(self) -> None:
         agents_md = "# Shared\n\n" + "Run the full test suite before you push. " * 30
@@ -120,7 +200,7 @@ class PerAgentAccountingTests(unittest.TestCase):
         }
         report = _scan(files)
         per = report.agent_cold_start
-        self.assertEqual(set(per), {"claude-code", "codex", "opencode", "cursor", "copilot"})
+        self.assertEqual(set(per), {"claude-code", "codex", "opencode", "cursor", "copilot", "windsurf", "cline"})
         self.assertEqual(report.cold_start_tokens, max(per.values()))
         self.assertLess(report.cold_start_tokens, report.workspace_total_tokens)
         self.assertEqual(report.workspace_total_tokens, report.root.total_tokens)
@@ -206,3 +286,21 @@ class ImportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FrontmatterTests(unittest.TestCase):
+    def test_fields_are_read_and_unquoted(self) -> None:
+        from tokflame.agents import frontmatter_fields
+
+        fields = frontmatter_fields("---\nalwaysApply: true\napplyTo: \"**\"\nglobs: 'a/*'\n---\nBody\n")
+        self.assertEqual(fields, {"alwaysApply": "true", "applyTo": "**", "globs": "a/*"})
+        self.assertEqual(frontmatter_fields("# No frontmatter\n"), {})
+
+    def test_activation_rules(self) -> None:
+        from tokflame.agents import loads_at_session_start as loads
+
+        self.assertFalse(loads("cursor", "Plain text, no frontmatter\n"))
+        self.assertTrue(loads("copilot", "---\napplyTo: '**/*'\n---\n"))
+        self.assertTrue(loads("windsurf", "---\ntrigger:\n---\n"))
+        self.assertFalse(loads("windsurf", "---\ntrigger: manual\n---\n"))
+        self.assertTrue(loads("cline", "---\ndescription: x\n---\n"))
