@@ -2,14 +2,20 @@
 
 ## 1. Zero-Config Demo (No API Keys, 100% Offline)
 
-Try `tokflame` immediately on built-in enterprise monorepo & 8-turn cache-bust fixtures:
+tokflame is not on PyPI yet. Install it from GitHub (or run it once with `uvx --from git+https://github.com/zz0813/tokflame tokflame ...`):
+
+```bash
+pipx install git+https://github.com/zz0813/tokflame
+```
+
+Then try it on the built-in enterprise monorepo & 8-turn cache-bust fixtures:
 
 ```bash
 # Instant terminal report (workspace cold-start + 8-turn prompt-cache autopsy)
-uvx tokflame --demo
+tokflame --demo
 
 # Also export an interactive single-file HTML flamegraph and GitHub-ready SVG
-uvx tokflame --demo --html tokflame-demo.html --svg tokflame-demo.svg
+tokflame --demo --html tokflame-demo.html --svg tokflame-demo.svg
 ```
 
 ---
@@ -131,7 +137,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: zz0813/tokflame@v0
+      - uses: zz0813/tokflame@main   # no release tag yet; pin a commit SHA for stable CI
         with:
           max-cold-tokens: "15000"
           min-score: "80"
@@ -164,8 +170,8 @@ Let your coding agent profile and optimize its own context footprint!
 {
   "mcpServers": {
     "tokflame": {
-      "command": "uvx",
-      "args": ["tokflame", "mcp"]
+      "command": "tokflame",
+      "args": ["mcp"]
     }
   }
 }
@@ -175,8 +181,8 @@ Let your coding agent profile and optimize its own context footprint!
 
 ```toml
 [mcp_servers.tokflame]
-command = "uvx"
-args = ["tokflame", "mcp"]
+command = "tokflame"
+args = ["mcp"]
 ```
 
 ### Exposed MCP Tools (`<450` tokens total!)
