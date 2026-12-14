@@ -298,7 +298,7 @@ def _score_probed_tools(
         )
 
     files_map = {
-        ".mcp.json": json.dumps(
+        "mcp.json": json.dumps(  # no agent owns a probed server, so no agent-specific notes
             {"mcpServers": {label: {"command": cmd[0], "args": cmd[1:]}}},
             ensure_ascii=False,
         )

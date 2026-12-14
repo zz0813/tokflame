@@ -1,0 +1,186 @@
+# Model context windows and prices used by tokflame.
+#
+# Prices are USD per million tokens: `input` is uncached input, `cached_input` is a prompt-cache
+# read, `output` is output. Cache writes are priced from `input` in code (1.25x for 5-minute
+# entries, 2x for 1-hour entries). `long_*` prices apply above `long_prompt_threshold` prompt
+# tokens. `chars_per_token_*` are only used by the legacy per-model estimate and can be left out.
+#
+# To add or update a model: edit this file, run the tests, and cite the provider's pricing page
+# in the pull request.
+
+[models."gpt-5-codex"]
+context_window = 272_000
+input = 1.5
+cached_input = 0.375
+output = 6.0
+chars_per_token_prose = 4.0
+chars_per_token_code = 3.3
+
+[models."claude-4-sonnet"]
+context_window = 200_000
+input = 3.0
+cached_input = 0.3
+output = 15.0
+chars_per_token_prose = 3.85
+chars_per_token_code = 3.15
+
+[models."gemini-2.5-pro"]
+context_window = 1_000_000
+input = 1.25
+cached_input = 0.31
+output = 10.0
+chars_per_token_prose = 4.05
+chars_per_token_code = 3.35
+
+[models."claude-fable-5-2"]
+context_window = 1_000_000
+input = 8.0
+cached_input = 0.2
+output = 40.0
+
+[models."claude-fable-5-1"]
+context_window = 1_000_000
+input = 10.0
+cached_input = 0.25
+output = 50.0
+
+[models."claude-fable-5"]
+context_window = 1_000_000
+input = 10.0
+cached_input = 1.0
+output = 50.0
+
+[models."claude-opus-5-5"]
+context_window = 1_000_000
+input = 4.0
+cached_input = 0.2
+output = 20.0
+
+[models."claude-opus-5"]
+context_window = 1_000_000
+input = 5.0
+cached_input = 0.5
+output = 25.0
+
+[models."claude-sonnet-5-5"]
+context_window = 1_000_000
+input = 2.0
+cached_input = 0.1
+output = 10.0
+
+[models."claude-sonnet-5"]
+context_window = 1_000_000
+input = 2.0
+cached_input = 0.2
+output = 10.0
+
+[models."claude-sonnet-4-6"]
+context_window = 1_000_000
+input = 3.0
+cached_input = 0.3
+output = 15.0
+
+# Shortcut: sessions split prompts at a fixed 100K (LONG_PROMPT_SPLIT in sessions.py);
+# a model with another threshold needs per-profile splitting.
+[models."claude-haiku-5-5"]
+context_window = 1_000_000
+input = 0.1
+cached_input = 0.01
+output = 0.5
+long_prompt_threshold = 100_000
+long_input = 0.5
+long_cached_input = 0.05
+long_output = 2.5
+
+[models."claude-haiku-4-5"]
+context_window = 200_000
+input = 1.0
+cached_input = 0.1
+output = 5.0
+
+[models."gemini-4-carbon"]
+context_window = 1_000_000
+input = 4.0
+cached_input = 0.2
+output = 20.0
+
+[models."gemini-4-neon"]
+context_window = 1_000_000
+input = 3.0
+cached_input = 0.15
+output = 15.0
+
+[models."gemini-4-hydrogen"]
+context_window = 1_000_000
+input = 1.5
+cached_input = 0.075
+output = 7.5
+
+# Models whose context window is not published on the pricing page: used to price session
+# logs only, not selectable with --model. Move to [models] once the window is known.
+
+[price_only."gpt-6.2-astra"]
+input = 8.0
+cached_input = 0.4
+output = 40.0
+
+[price_only."gpt-6.2-sol"]
+input = 2.0
+cached_input = 0.1
+output = 10.0
+
+[price_only."gpt-6-astra"]
+input = 10.0
+cached_input = 1.0
+output = 50.0
+
+[price_only."gpt-6.1-sol"]
+input = 2.0
+cached_input = 0.1
+output = 10.0
+
+[price_only."gpt-6.1-terra"]
+input = 1.0
+cached_input = 0.05
+output = 5.0
+
+[price_only."gpt-6-luna"]
+input = 0.1
+cached_input = 0.01
+output = 0.5
+
+# Short names accepted by --model.
+[model_aliases]
+codex = "gpt-5-codex"
+openai = "gpt-5-codex"
+gpt-5 = "gpt-5-codex"
+claude = "claude-4-sonnet"
+sonnet = "claude-4-sonnet"
+gemini = "gemini-2.5-pro"
+
+# Model ids seen in agent logs that are priced like another entry above.
+[pricing_aliases]
+"claude-mythos-5-2" = "claude-fable-5-2"
+"claude-mythos-5-1" = "claude-fable-5-1"
+"claude-mythos-5" = "claude-fable-5"
+"claude-opus-4-8" = "claude-opus-5"
+"claude-opus-4-7" = "claude-opus-5"
+"claude-opus-4-6" = "claude-opus-5"
+"claude-opus-4-5" = "claude-opus-5"
+"claude-sonnet-4" = "claude-4-sonnet"
+"claude-sonnet-4-5" = "claude-4-sonnet"
+"claude-3-7-sonnet" = "claude-4-sonnet"
+
+# Fallback for an unknown model id: the first family word found in the id decides.
+# Order matters.
+[family_defaults]
+fable = "claude-fable-5-2"
+mythos = "claude-fable-5-2"
+opus = "claude-opus-5-5"
+sonnet = "claude-sonnet-5-5"
+haiku = "claude-haiku-5-5"
+astra = "gpt-6.2-astra"
+sol = "gpt-6.2-sol"
+terra = "gpt-6.1-terra"
+luna = "gpt-6-luna"
+gemini = "gemini-4-neon"

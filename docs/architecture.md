@@ -13,7 +13,7 @@ flowchart LR
     subgraph Core["tokflame Core Engine (Stdlib-Only)"]
         SC["scanner.py<br/>Surface & Schema Dissector"]
         TK["tokenizer.py<br/>BPE-Calibrated / tiktoken"]
-        DG["diagnostics.py<br/>Rules TF001..TF007 + Grade"]
+        DG["diagnostics.py + rules/<br/>Rules TF001..TF008 + Grade"]
         CS["cache_sim.py<br/>LCP Prefix KV-Cache Simulator"]
         DF["diffing.py<br/>Base vs Head Snapshot Delta"]
         PS["procs.py<br/>MCP Process Grouping"]
@@ -44,24 +44,25 @@ flowchart LR
 
 ## 1. Dual-Mode Tokenizer (`src/tokflame/tokenizer.py`)
 
-- **Zero-Dependency Default (`bpe-calibrated`):** Splits text along BPE-aligned lexical boundaries (camelCase transitions, snake_case identifiers, JSON punctuation runs, numeric groups, CJK ideographs at ~1.35 tok/char, and base64/high-entropy streams at ~1 tok/2.65 chars). No native extension or vocabulary file is needed, so it runs offline; the CLI starts in about 0.1–0.15 s once installed (measured on Linux).
+- **Zero-Dependency Default (`bpe-calibrated`):** Splits text with a Python `re` copy of `o200k_base`'s pre-tokenizer pattern (words with an optional leading space or mark, camelCase parts, digit groups of up to three, punctuation runs, newline and space runs), then prices each piece: common words and identifier parts one token up to a length, letter runs that do not look like words about 2.4 letters per token, punctuation runs about 2 characters per token, Chinese characters 0.88 tokens each (0.62 in text detected as Simplified Chinese), kana 0.62, Hangul 0.75, and base64-looking runs of 32+ characters 1.47 characters per token. No native extension or vocabulary file is needed, so it runs offline; the CLI starts in about 0.1–0.15 s once installed (measured on Linux).
 - **Optional Exact Backend (`tiktoken:o200k_base`):** When `tiktoken` is installed (`pip install "tokflame[exact]"`, or before the PyPI release `pip install "tokflame[exact] @ git+https://github.com/zz0813/tokflame"`), `tokenizer.py` detects it and counts with `o200k_base`. For Claude profiles the count is multiplied by 1.04; Anthropic and Google do not publish their tokenizers, so that factor is not measured.
 
 ### How close the estimate is
 
-`scripts/tokenizer_accuracy.py` compares the default estimator with `o200k_base` on this repository's docs and Python source, the demo workspace's rule files, `SKILL.md` files and MCP tool schemas, and fixed CJK and base64 samples. CI runs it on every pull request and writes the table to the job summary (`Token Estimate Accuracy`). Result on 2026-12-13 (positive = tokflame counts more than `o200k_base`):
+`scripts/tokenizer_accuracy.py` compares the default estimator with `o200k_base` on this repository's docs and Python source, the demo workspace's rule files, `SKILL.md` files and MCP tool schemas, and fixed CJK, hex and base64 samples. The estimator's constants were chosen on part of these samples; the rest (`tests/*.py`, four of the CJK passages, the hex ids) were not used for tuning and appear in their own "(held out)" rows. CI runs it on every pull request, writes the table to the job summary (`Token Estimate Accuracy`) and fails if the total passes ±3% or any row passes ±10%, with tighter limits for Markdown (±9%), Python (±4%) and MCP schemas (±6%), held-out rows included. `--breakdown CATEGORY` adds exact vs estimated tokens per piece kind and word or punctuation shape, which is how the constants are chosen. Result on 2026-12-13 (positive = tokflame counts more than `o200k_base`):
 
-| Content | Error vs `o200k_base` |
-| :--- | ---: |
-| Markdown docs | +7.5% |
-| Agent rule files and `SKILL.md` | +16.5% |
-| Python source | +16.6% |
-| MCP tool schemas (JSON) | +32.4% |
-| CJK text | +63.0% |
-| Base64 blobs | −43.5% |
-| All samples together | +4.6% |
+| Content | Tuned on | Held out |
+| :--- | ---: | ---: |
+| Agent rule files and `SKILL.md` | −0.7% | |
+| MCP tool schemas (JSON) | +3.5% | |
+| Markdown docs | −7.5% | −4.8% |
+| Python source | −0.3% | −1.3% |
+| CJK text (zh-Hant, zh-Hans, Japanese, Korean) | +3.1% | −4.3% |
+| Hex hashes and UUIDs | | −3.3% |
+| Base64 blobs | −0.1% | |
+| All samples together | −1.4% | |
 
-The total looks small only because the base64 under-count offsets the rest. For the content tokflame mostly reports on (MCP schemas, rule files), the estimate runs high, so cold-start totals and `TF001` sizes lean high. Use the exact backend when the number matters. This compares with OpenAI's encoding only; Claude and Gemini counts are not checked.
+Single samples vary more: the worst held-out one is a Simplified Chinese passage at −11%. Markdown still runs low mostly because these docs repeat the name `tokflame` about 400 times, which `o200k_base` splits into three tokens and the estimator, which has no vocabulary, prices as one or two; that name alone is about 2.5 points of the −7.5%. Held-out Markdown is `CONTRIBUTING.md` and the design notes under `docs/superpowers/`. Words are priced by position and letter case: `o200k_base` splits ALL-CAPS words and identifier parts glued to a mark (`_usd`, `/docs`) sooner than ordinary words after a space. Before this calibration (estimator in v0.1.0 as first committed), the same comparison gave MCP schemas +32%, rule files and Python +17%, CJK +63% and base64 −44%. This compares with OpenAI's encoding only; Claude and Gemini counts are not checked (Claude profiles multiply by an unmeasured 1.04).
 
 ## 2. Eager vs. Lazy Progressive-Disclosure Accounting (`src/tokflame/scanner.py`)
 
@@ -89,11 +90,13 @@ LLM inference providers cache KV tensors strictly across **byte-identical token 
    - `HISTORY_PREFIX_REWRITE` / `HISTORY_COMPACTION_RESET`
 3. In addition, single-turn additions `>= 22,000` tokens emit `RAW_IMAGE_OR_BINARY_CLIFF` or `UNTRUNCATED_TOOL_OUTPUT_SPILL`.
 
-## 4. Diagnostic & Security Rules (`src/tokflame/diagnostics.py`)
+## 4. Diagnostic & Security Rules (`src/tokflame/rules/`, one file per rule)
+
+`diagnostics.py` runs every rule listed in `rules/__init__.py`, removes duplicate findings, sorts them and computes the score. Model prices live in `data/models.toml` and agent file paths in `data/agents.toml`.
 
 | Rule | Severity | Detection Mechanism |
 | :--- | :--- | :--- |
-| `TF001` | `WARNING` / `ERROR` | Eager MCP server schema footprint `>= 2,500` / `>= 5,000` tokens. |
+| `TF001` | `WARNING` / `ERROR` (`INFO` / `WARNING` when only Claude Code reads the config) | MCP server schema footprint `>= 2,500` / `>= 5,000` tokens. One level lower, with no reclaimable tokens, when only agents with MCP tool search read the config (`[mcp_tool_search]` in `data/agents.toml`). |
 | `TF002` | `WARNING` / `INFO` | 4-gram word-shingle Jaccard similarity `>= 0.40` across instruction files (`AGENTS.md` vs `CLAUDE.md`, etc.). `WARNING` with wasted tokens only when one agent loads both files; otherwise `INFO` with zero wasted tokens. |
 | `TF003` | `WARNING` | Regex match for ISO-8601 timestamps, `{{NOW}}`/`{{TIMESTAMP}}` macros, or `$(date ...)` substitutions inside static prefixes. |
 | `TF004` | `INFO` | Collection/search/log MCP tools missing `limit` / `maxResults` / `maxChars` / `cursor` schema bounds. |

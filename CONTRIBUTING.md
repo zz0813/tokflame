@@ -43,10 +43,16 @@ tokflame check . --max-cold-tokens 8000 --min-score 90
 ## High-Impact Contribution Areas
 
 ### 1. Adding a New Diagnostic Rule (`TF00X`)
-1. Implement the check inside `src/tokflame/diagnostics.py` (`run_diagnostics`).
-2. Assign a stable `rule_id` (`TF007`, `TF008`, ...), clear `Severity`, quantifiable `wasted_tokens` estimate, and a concrete one-sentence `remediation`.
-3. Add positive and negative unit tests in `tests/test_scanner_and_diagnostics.py`.
-4. Document the rule in `docs/usage.md` and `README.md`.
+1. Copy the smallest rule module, `src/tokflame/rules/tf005_bloated_skill_frontmatter.py`, to `src/tokflame/rules/tf009_<what_it_finds>.py`. Each rule is one file with its thresholds as constants at the top and a `check(root, targets)` function that returns `Diagnostic`s.
+2. Give it the next stable `rule_id`, a clear `Severity`, a `wasted_tokens` estimate you can explain, and a concrete one-sentence `remediation`.
+3. Add its `RULE` to `RULES` in `src/tokflame/rules/__init__.py`.
+4. Add positive and negative unit tests in `tests/test_scanner_and_diagnostics.py`.
+5. Document the rule in `docs/usage.md` and `README.md`.
+
+### 1b. Adding a Model Price or an Agent's File Path
+No Python needed:
+- Prices and context windows: `src/tokflame/data/models.toml`. Link the provider's pricing page in the PR.
+- Which agent reads which file (rule files, skill folders, MCP configs): `src/tokflame/data/agents.toml`. Link the agent's documentation for the path, and add a case to `tests/test_agent_coverage.py`.
 
 ### 2. Adding a New Agent Transcript Format
 1. Extend `_normalize_records_to_turns` in `src/tokflame/cache_sim.py` to normalize the agent's JSONL log into ordered `PromptBlock` items (`system`, `tools`, `user`, `assistant`, `tool_result`, `image`).

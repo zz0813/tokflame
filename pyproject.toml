@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tokflame"
 version = "0.1.0"
-description = "Context-window & prompt-cache flamegraph profiler, security scanner, and CI budget gate for AI coding agents and MCP servers."
+description = "Pre-session context cost of AI coding agents, per agent: rule files, skills and MCP schemas, with a CI budget gate, security checks, flamegraphs and a prompt-cache check."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
@@ -66,7 +66,7 @@ Changelog = "https://github.com/zz0813/tokflame/releases"
 where = ["src"]
 
 [tool.setuptools.package-data]
-tokflame = ["py.typed"]
+tokflame = ["py.typed", "data/*.toml"]
 
 [tool.ruff]
 target-version = "py311"

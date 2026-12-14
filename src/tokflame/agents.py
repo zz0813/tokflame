@@ -1,7 +1,8 @@
 """Which coding agent loads which workspace file, and how each agent writes its MCP config.
 
-Paths are workspace-relative posix paths. An empty agent tuple means "unknown owner": the file
-is counted for every agent found in the workspace (see `SHARED`).
+The paths themselves live in `tokflame/data/agents.toml`. Paths are workspace-relative posix
+paths. An empty agent tuple means "unknown owner": the file is counted for every agent found in
+the workspace (see `SHARED`).
 """
 
 from __future__ import annotations
@@ -12,97 +13,135 @@ import re
 import tomllib
 from typing import Any
 
+from tokflame.datafiles import load_data_file, str_tuple
+
 SHARED = "*"
 
-AGENT_IDS: tuple[str, ...] = (
-    "claude-code",
-    "codex",
-    "gemini-cli",
-    "opencode",
-    "cursor",
-    "copilot",
-    "windsurf",
-    "cline",
-)
+_DATA = load_data_file("agents.toml")
+_FILE = "agents.toml"
+
+
+def _agents_of(value: object, where: str) -> tuple[str, ...]:
+    agents = str_tuple(value, where=f"{_FILE} {where}")
+    unknown = [a for a in agents if a not in AGENT_IDS]
+    if unknown:
+        raise ValueError(f"tokflame data file: {_FILE} {where} names unknown agents {unknown}")
+    return agents
+
+
+AGENT_IDS: tuple[str, ...] = str_tuple(_DATA["agents"]["ids"], where=f"{_FILE} agents.ids")
 
 # Root-level instruction files that the agent puts in context at session start.
 _EAGER_RULE_FILES: dict[str, tuple[str, ...]] = {
-    "AGENTS.md": ("codex", "opencode", "cursor", "copilot"),
-    "AGENTS.override.md": ("codex",),
-    ".codex/AGENTS.md": ("codex",),
-    ".codex/instructions.md": ("codex",),
-    "CLAUDE.md": ("claude-code",),
-    "CLAUDE.local.md": ("claude-code",),
-    ".claude/CLAUDE.md": ("claude-code",),
-    "GEMINI.md": ("gemini-cli",),
-    ".cursorrules": ("cursor",),
-    ".windsurfrules": ("windsurf",),
-    ".github/copilot-instructions.md": ("copilot",),
-    ".clinerules": ("cline",),
+    path: _agents_of(agents, f"eager_rule_files.{path}")
+    for path, agents in _DATA["eager_rule_files"].items()
 }
 
-# Rule-file folders: (prefix, allowed suffixes, agents)
-_RULE_DIRS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
-    (".cursor/rules/", (".mdc", ".md"), ("cursor",)),
-    (".windsurf/rules/", (".md",), ("windsurf",)),
-    (".github/instructions/", (".instructions.md",), ("copilot",)),
-    (".clinerules/", (".md",), ("cline",)),
+# How a rule folder's frontmatter decides when a file loads; see data/agents.toml.
+ACTIVATIONS = frozenset({"cursor", "copilot", "windsurf", "cline"})
+
+
+def _activation_of(entry: dict[str, Any]) -> str:
+    value = str(entry.get("activation", ""))
+    if value and value not in ACTIVATIONS:
+        raise ValueError(f"tokflame data file: {_FILE} rule_dirs {entry['prefix']} has unknown activation {value!r}")
+    return value
+
+
+# Rule-file folders: (prefix, allowed suffixes, agents, activation)
+_RULE_DIRS: tuple[tuple[str, tuple[str, ...], tuple[str, ...], str], ...] = tuple(
+    (
+        str(entry["prefix"]),
+        str_tuple(entry["suffixes"], where=f"{_FILE} rule_dirs.suffixes"),
+        _agents_of(entry["agents"], f"rule_dirs {entry['prefix']}"),
+        _activation_of(entry),
+    )
+    for entry in _DATA["rule_dirs"]
 )
 
 # Basenames that, in a subfolder, are only read once the agent works in that folder.
 _NESTED_RULE_NAMES: dict[str, tuple[str, ...]] = {
-    "AGENTS.md": _EAGER_RULE_FILES["AGENTS.md"],
-    "AGENTS.override.md": ("codex",),
-    "CLAUDE.md": ("claude-code",),
-    "CLAUDE.local.md": ("claude-code",),
-    "GEMINI.md": ("gemini-cli",),
+    name: _agents_of(agents, f"nested_rule_names.{name}")
+    for name, agents in _DATA["nested_rule_names"].items()
 }
 
 # Files whose `@path` mentions pull other files into context.
-IMPORT_CAPABLE_NAMES: frozenset[str] = frozenset({"CLAUDE.md", "CLAUDE.local.md", "GEMINI.md"})
-
-# Markdown files where only the frontmatter description is listed up front.
-_DESCRIPTION_DIRS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    (".claude/agents/", "agent", ("claude-code",)),
-    (".claude/commands/", "command", ("claude-code",)),
+IMPORT_CAPABLE_NAMES: frozenset[str] = frozenset(
+    str_tuple(_DATA["imports"]["capable_names"], where=f"{_FILE} imports.capable_names")
 )
 
-# Skill folders as documented by each agent (checked 2026-12-13):
-# Codex reads `.agents/skills`; Gemini CLI reads `.gemini/skills` and its alias
-# `.agents/skills`; OpenCode reads `.opencode/skills`, `.claude/skills` and `.agents/skills`.
-_SKILL_DIRS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    (".claude/skills/", ("claude-code", "opencode")),
-    (".agents/skills/", ("codex", "gemini-cli", "opencode")),
-    (".gemini/skills/", ("gemini-cli",)),
-    (".opencode/skills/", ("opencode",)),
-    (".opencode/skill/", ("opencode",)),
+# Markdown files where only the frontmatter description is listed up front.
+_DESCRIPTION_DIRS: tuple[tuple[str, str, tuple[str, ...]], ...] = tuple(
+    (str(e["prefix"]), str(e["kind"]), _agents_of(e["agents"], f"description_dirs {e['prefix']}"))
+    for e in _DATA["description_dirs"]
+)
+
+# Skill folders as documented by each agent; see the comments in data/agents.toml.
+_SKILL_DIRS: tuple[tuple[str, tuple[str, ...]], ...] = tuple(
+    (str(e["prefix"]), _agents_of(e["agents"], f"skill_dirs {e['prefix']}"))
+    for e in _DATA["skill_dirs"]
 )
 
 MCP_CONFIG_FILES: dict[str, tuple[str, ...]] = {
-    ".mcp.json": ("claude-code",),
-    ".cursor/mcp.json": ("cursor",),
-    ".vscode/mcp.json": ("copilot",),
-    ".codex/config.toml": ("codex",),
-    ".codex/mcp.json": ("codex",),
-    ".gemini/settings.json": ("gemini-cli",),
-    "opencode.json": ("opencode",),
-    "opencode.jsonc": ("opencode",),
-    "mcp.json": (),
-    "claude_desktop_config.json": (),
+    path: _agents_of(agents, f"mcp_config_files.{path}")
+    for path, agents in _DATA["mcp_config_files"].items()
 }
 
 
 def rule_file_info(path: str) -> tuple[tuple[str, ...], bool] | None:
-    """(agents, eager) for an instruction file, or None when the path is not one."""
+    """(agents, eager) for an instruction file, or None when the path is not one.
+
+    For a rule folder whose frontmatter decides when a file loads, `eager` is the default before
+    the frontmatter is read; see `rule_activation` and `loads_at_session_start`.
+    """
     if path in _EAGER_RULE_FILES:
         return _EAGER_RULE_FILES[path], True
-    for prefix, suffixes, agents in _RULE_DIRS:
+    for prefix, suffixes, agents, _activation in _RULE_DIRS:
         if path.startswith(prefix) and path.endswith(suffixes):
             return agents, True
     base = posixpath.basename(path)
     if "/" in path and base in _NESTED_RULE_NAMES:
         return _NESTED_RULE_NAMES[base], False
     return None
+
+
+def rule_activation(path: str) -> str:
+    """Whose frontmatter rules decide when this rule-folder file loads ("" when always)."""
+    for prefix, suffixes, _agents, activation in _RULE_DIRS:
+        if path.startswith(prefix) and path.endswith(suffixes):
+            return activation
+    return ""
+
+
+_FRONTMATTER_RE = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
+_FIELD_RE = re.compile(r"^([A-Za-z_][\w-]*)[ \t]*:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+
+
+def frontmatter_fields(content: str) -> dict[str, str]:
+    """Top-level `key: value` pairs of a file's YAML frontmatter, values unquoted (no YAML parser)."""
+    match = _FRONTMATTER_RE.match(content)
+    if not match:
+        return {}
+    fields: dict[str, str] = {}
+    for key, value in _FIELD_RE.findall(match.group(1)):
+        fields[key] = value.strip().strip("'\"")
+    return fields
+
+
+def loads_at_session_start(activation: str, content: str) -> bool:
+    """Whether a rule-folder file is in context from the first turn, by its agent's frontmatter rules."""
+    if not activation:
+        return True
+    fields = frontmatter_fields(content)
+    if activation == "cursor":
+        return fields.get("alwaysApply", "").lower() == "true"
+    if activation == "copilot":
+        return fields.get("applyTo", "") in {"**", "**/*"}
+    if activation == "windsurf":
+        return fields.get("trigger", "always_on") in {"always_on", ""}
+    if activation == "cline":
+        return "paths" not in fields
+    return True
 
 
 def description_file_info(path: str) -> tuple[str, tuple[str, ...]] | None:
@@ -118,6 +157,18 @@ def skill_agents(path: str) -> tuple[str, ...]:
         if path.startswith(prefix):
             return agents
     return ()
+
+
+# Agents that defer MCP tool schemas until used (tool search), by default on supported models.
+MCP_TOOL_SEARCH_AGENTS: frozenset[str] = frozenset(
+    _agents_of(_DATA["mcp_tool_search"]["agents"], "mcp_tool_search.agents")
+)
+
+
+def defers_mcp_tools(agents: tuple[str, ...] | list[str] | set[str]) -> bool:
+    """True when every agent that reads an MCP config defers its tool schemas by default."""
+    named = {a for a in agents if a != SHARED}
+    return bool(named) and len(named) == len(set(agents)) and named <= MCP_TOOL_SEARCH_AGENTS
 
 
 def is_mcp_config(path: str) -> bool:

@@ -14,6 +14,7 @@ from tokflame.render import (
     render_interactive_html,
     render_scan_markdown,
     render_scan_sarif,
+    render_scan_text,
 )
 from tokflame.scanner import analyze_workspace_files
 from tokflame.tokenizer import get_model_profile
@@ -32,6 +33,19 @@ class RenderAndDiffTests(unittest.TestCase):
             source_label="demo.jsonl",
             model=self.model,
         )
+
+    def test_reclaimable_cost_prices_reclaimable_tokens_not_whole_prefix(self) -> None:
+        scan = self.scan
+        self.assertLess(scan.reclaimable_tokens, scan.cold_start_tokens)
+        expected = round(scan.reclaimable_tokens * 100 / 1_000_000 * self.model.uncached_input_usd_per_m, 4)
+        self.assertEqual(scan.reclaimable_uncached_100_turn_usd, expected)
+        self.assertLess(scan.reclaimable_uncached_100_turn_usd, scan.cold_cost_per_100_turns_usd)
+        text = render_scan_text(scan, color=False)
+        reclaim_line = next(line for line in text.splitlines() if line.startswith("Reclaimable"))
+        self.assertIn(f"${scan.reclaimable_uncached_100_turn_usd:.2f} uncached", reclaim_line)
+        self.assertIn("Prefix Cost", text)
+        summary = scan.to_dict()["summary"]
+        self.assertEqual(summary["reclaimable_uncached_100_turn_usd"], expected)
 
     def test_svg_flamegraph_is_valid_standalone_xml_svg(self) -> None:
         svg = render_flamegraph_svg(self.scan, self.trace)

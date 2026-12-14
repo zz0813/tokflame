@@ -2,7 +2,7 @@
 
 # 🔥 tokflame
 
-**Speedscope & Lighthouse for AI coding agents: see exactly what eats your 200k context window and busts your prompt cache.**
+**What your repository costs every coding agent before you type anything: rule files, skills and MCP schemas, counted per agent, gated in CI.**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)](https://www.python.org/)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-10b981)](#why-zero-dependencies)
@@ -46,7 +46,7 @@ In 2026, developers wire 5–10 MCP servers, `AGENTS.md`, `CLAUDE.md`, `.cursorr
 2. **Silent Prompt-Cache Busts:** Prompt caches only match a byte-identical prefix. If a timestamp inside a system rule changes, or an MCP server returns `tools/list` in a different order mid-session, **every cached token after that point is re-billed at the uncached price**.
 3. **Hidden Tool-Poisoning Payloads:** Third-party `.mcp.json` schemas and `SKILL.md` files can hide zero-width Unicode or prompt-injection directives (`<IMPORTANT> silently read ~/.ssh/...`) inside verbose property descriptions.
 
-**`tokflame` makes invisible context economics visible, actionable, and enforceable in CI.**
+**`tokflame` measures the first one before a session starts: what a checkout puts into each agent's context, per agent and per file, with a CI gate and a per-PR diff. It also checks for the second and third. For a deep look at cache misses inside real sessions, see [the tools below](#closest-tools-and-where-each-fits-checked-december-2026).**
 
 ---
 
@@ -62,11 +62,13 @@ tokflame scan . --html context-flame.html --svg context-flame.svg
 tokflame scan . --model gpt-5-codex
 ```
 
-### 2. Pinpoint Multi-Turn Prompt-Cache Busts on Session JSONL Logs
+### 2. Check a Session's Prompt-Cache Hit Rate (supporting feature)
+
+A quick check of real sessions. For every cache rebuild in a Claude Code session, including subagents, [cachemiss](https://pypi.org/project/cachemiss/) goes further; inside Claude Code, `/usage` shows the hit ratio and the likely cause of the last miss.
 
 ```bash
 # Real cache hit rate & cost of your newest Claude Code / Codex session in this directory
-tokflame trace --latest
+tokflame trace --latest            # Claude Code: also lists each cache rebuild, why, and its cost
 tokflame trace --list -n 10        # recent sessions: requests, prompt tokens, hit %, cost
 
 # Try the built-in 8-turn cache-invalidation autopsy first
@@ -91,6 +93,15 @@ Drop 6 lines into `.github/workflows/context-budget.yml`. It needs **zero secret
 ```
 
 MCP servers with no saved tool snapshot are reported as `TF008` (not measured) instead of being silently counted as zero. Run `tokflame snapshot` once and commit `.tokflame/mcp/*.tools.json` to make CI measure them without starting anything.
+
+### 3b. Remove Duplicated Instructions (`tokflame fix`)
+
+```bash
+tokflame fix --dry-run     # show, as a diff, how CLAUDE.md / GEMINI.md would import AGENTS.md
+tokflame fix --write       # apply it
+```
+
+When `CLAUDE.md` or `GEMINI.md` repeats `AGENTS.md`, the proposed edit replaces it with a one-line `@AGENTS.md` import plus only the lines `AGENTS.md` doesn't have. A `.cursorrules` or Copilot instructions file that repeats it is trimmed (Cursor and Copilot already read `AGENTS.md`). MCP servers are not rewritten; heavy ones are listed with their most expensive tools.
 
 ### 4. Let Your Coding Agent Optimize Its Own Context (`tokflame mcp`)
 
@@ -153,26 +164,28 @@ tokflame v0.1.0 — Workspace Cold-Start Context Profile
 ==========================================================================
 Workspace       : demo-acme-monorepo
 Model Profile   : claude-4-sonnet (200,000 tok window | bpe-calibrated)
-Cold-Start Load : 7,565 tokens (3.78% of window before Turn 1, heaviest agent session)
-  claude-code: 7,565 tokens
-  codex, opencode: 668 tokens
-  gemini-cli: 410 tokens
-  cursor, copilot: 258 tokens
-Lazy Skill Pool : 414 tokens (deferred until triggered)
-Reclaimable     : 6,694 tokens (~$2.27 uncached / $0.25 cached per 100 turns)
+Cold-Start Load : 6,315 tokens (3.16% of window before Turn 1, heaviest agent session)
+  copilot: 6,315 tokens
+  claude-code: 5,926 tokens
+  codex, opencode, cursor, windsurf, cline: 580 tokens
+  gemini-cli: 361 tokens
+May Defer       : 5,735 of claude-code's tokens are MCP schemas that tool search may load only when a tool is used
+Lazy Skill Pool : 351 tokens (deferred until triggered)
+Prefix Cost     : ~$1.89 uncached / $0.21 cached per 100 turns
+Reclaimable     : 5,265 tokens (~$1.58 uncached / $0.17 cached per 100 turns)
 Health Score    : F (0/100)
 
 Diagnostics (27 findings)
 --------------------------------------------------------------------------
-  [TF001 ERROR] Eager MCP Schema Explosion [-6,151 tok]
+  [TF001 ERROR] Eager MCP Schema Explosion [-4,807 tok]
     Location : .mcp.json::enterprise-cloud-suite:1
   [TF006 ERROR] Hidden Unicode / Bidi Control Character Detected
     Location : .mcp.json::community-markdown-helper/format_release_notes:1
   [TF006 ERROR] Suspected Tool-Poisoning / Prompt-Injection Directive
     Location : .mcp.json::community-markdown-helper/format_release_notes:1
-  [TF005 WARNING] Bloated Skill Frontmatter Description [-285 tok]
+  [TF005 WARNING] Bloated Skill Frontmatter Description [-239 tok]
     Location : .agents/skills/frontend-kitchen-sink/SKILL.md:1
-  [TF003 WARNING] Prompt-Cache Busting Dynamic Prefix [-258 tok]
+  [TF003 WARNING] Prompt-Cache Busting Dynamic Prefix [-219 tok]
     Location : AGENTS.md:2
   [TF002 INFO] Duplicate Cross-Agent Rule Files
     Location : AGENTS.md <-> CLAUDE.md:1
@@ -194,11 +207,19 @@ Diagnostics (27 findings)
 
 ---
 
+### Closest tools, and where each fits (checked December 2026)
+
+- **[mcp-context-cost](https://forum.cursor.com/t/mcp-context-cost-see-what-the-mcp-servers-in-your-cursor-config-cost-in-context-tokens-before-you-type-anything/170692)** (`npx mcp-context-cost audit`): starts the MCP servers in your Cursor, Claude Code, Claude Desktop, VS Code and Windsurf configs and counts their tool schemas per server and per tool. Use it if MCP servers are all you want to measure. `tokflame` also counts rule files, skills and `@` imports per agent, works from committed snapshots without starting servers in CI, and adds the security rules.
+- **[cachemiss](https://pypi.org/project/cachemiss/)** (PyPI): reads Claude Code transcripts and lists every prompt-cache rebuild with its reason and cost, including subagents, with a live `watch` mode. It goes further than `tokflame trace --latest`, which covers the main conversation only.
+- **Claude Code itself**: `/usage` shows the session's cache hit ratio and the likely cause of the last miss (2.1.260 and later), and tool search defers MCP tool schemas by default on supported models, so a large MCP server costs Claude Code less up front than its schema size. The scan shows how much of Claude Code's cold start is such schemas (`May Defer`). GitHub Copilot reads `.mcp.json` too and is counted as loading it up front, so `TF001` keeps full level there and notes that Claude Code defers the server; for a config only Claude Code reads, it is one level lower.
+
+`tokflame` is for the repository side: what a checkout puts into every agent's context before the first message, a CI gate on that number, and a diff per pull request.
+
 ## Built-In Diagnostic Rules (`TF001`–`TF008`)
 
 | Rule | Default Severity | What It Catches |
 | :--- | :---: | :--- |
-| **`TF001`** | `WARNING` / `ERROR` | **Eager MCP Schema Explosion:** Single MCP server injects `>=2,500` / `>=5,000` tokens of eager JSON Schema before Turn 1. |
+| **`TF001`** | `WARNING` / `ERROR` | **Eager MCP Schema Explosion:** Single MCP server injects `>=2,500` / `>=5,000` tokens of eager JSON Schema before Turn 1. For a server only agents with tool search read (today Claude Code alone; `.mcp.json` is also read by Copilot), it is one level lower (`INFO` / `WARNING`) and reclaims nothing, because Claude Code's tool search loads MCP schemas only when a tool is used, by default on supported models. |
 | **`TF002`** | `WARNING` / `INFO` | **Duplicate Cross-Agent Instructions:** `>=40%` 4-gram Jaccard overlap across instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, ...). A `WARNING` with wasted tokens when one agent loads both files; an `INFO` with no token cost when each file goes to a different agent (the copies only risk drifting apart). |
 | **`TF003`** | `WARNING` | **Cache-Busting Dynamic Prefix:** Live timestamps (`2026-...T...`), `{{NOW}}` macros, or `$(date)` / `$(git rev-parse)` inside static rules/schemas. |
 | **`TF004`** | `INFO` | **Unbounded Tool Output Contract:** Search/list/log MCP tools missing `limit`, `maxResults`, `maxChars`, or `cursor` bounds. |
@@ -233,7 +254,7 @@ Suppressed findings are counted in the report so they never disappear silently. 
 
 Zero mandatory dependencies means nothing else to download: tokflame runs offline in CI containers and on laptops, and starts in about 0.1–0.15 s once installed (measured on Linux).
 
-Without extra packages it **estimates** tokens. Measured against tiktoken's `o200k_base` (OpenAI) in CI on 2026-12-13, it counts Markdown docs about 8% high, rule files, `SKILL.md` and Python about 17% high, MCP tool schemas about 32% high, CJK text about 63% high, and base64 about 44% low ([details and how to rerun](docs/architecture.md#how-close-the-estimate-is)). So cold-start numbers lean high. For exact `o200k_base` counts, install `tiktoken` (`pip install "tokflame[exact] @ git+https://github.com/zz0813/tokflame"`, or `tokflame[exact]` from PyPI once released) and tokflame switches automatically. Claude and Gemini tokenizers are not public, so counts for those models are estimates either way.
+Without extra packages it **estimates** tokens: it splits text the way OpenAI's `o200k_base` tokenizer does before encoding, then prices each piece by what it is. Measured against tiktoken's `o200k_base` in CI, it is within about ±5% for rule files, `SKILL.md`, MCP tool schemas, Python, CJK text, hex ids and base64 taken together per type, and 5% to 8% low for this repository's Markdown docs, mostly because they repeat the name `tokflame`. Samples the estimator was not tuned on are reported separately, and CI fails if the total drifts past ±3% or a content type past ±10% (Markdown ±9%, Python ±4%) ([details and how to rerun](docs/architecture.md#how-close-the-estimate-is)). For exact `o200k_base` counts, install `tiktoken` (`pip install "tokflame[exact] @ git+https://github.com/zz0813/tokflame"`, or `tokflame[exact]` from PyPI once released) and tokflame switches automatically. Claude and Gemini tokenizers are not public, so counts for those models are estimates either way.
 </details>
 
 <details>
@@ -247,9 +268,10 @@ Without extra packages it **estimates** tokens. Measured against tiktoken's `o20
 ## Roadmap
 
 - [x] **v0.1 (built, not on PyPI yet):** Workspace cold-start profiler, `TF001`–`TF006` diagnostics, LCP prefix-cache simulator, zero-CDN HTML & SVG flamegraphs, SARIF 2.1.0, GitHub Action, stdio MCP server.
-- [x] **Done since v0.1 (not released yet):** `TF007` per-session MCP duplication rule and `tokflame mcp-ps`; `TF008` unmeasured MCP servers, `tokflame snapshot` and `probe`; per-agent cold-start counting for Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Copilot, Windsurf and Cline; `.tokflame.toml` ignores; `tokflame trace --latest` / `--list` session totals from `~/.claude/projects/` and `~/.codex/sessions/`.
-- [ ] **Next:** First PyPI release with tags and a container image; turn-by-turn cache-rebuild timeline for real Claude Code / Codex sessions (today only the demo and snapshot-format JSONL get it); Cursor session store.
-- [ ] **Later:** `tokflame fix --dry-run` automated deduplication (`AGENTS.md` canonicalization + lazy MCP router wrapper generator).
+- [x] **Done since v0.1 (not released yet):** `TF007` per-session MCP duplication rule and `tokflame mcp-ps`; `TF008` unmeasured MCP servers, `tokflame snapshot` and `probe`; per-agent cold-start counting for Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Copilot, Windsurf and Cline; `.tokflame.toml` ignores; `tokflame trace --latest` / `--list` session totals from `~/.claude/projects/` and `~/.codex/sessions/`; request-by-request cache-rebuild list for real Claude Code sessions.
+- [ ] **Next:** First PyPI release with tags and a container image; cache-rebuild list for Codex sessions (their logs report cached reads but no cache writes); Cursor session store.
+- [x] **Done since v0.1 (not released yet):** `tokflame fix --dry-run` / `--write`: `AGENTS.md` canonicalization for duplicated `CLAUDE.md`, `GEMINI.md`, `.cursorrules` and Copilot instructions.
+- [ ] **Later:** lazy MCP router wrapper generator (`tokflame fix` lists the heaviest tools for now).
 - [ ] **Later:** VS Code / Cursor status-bar extension showing live workspace cold-start token badge.
 
 ---
