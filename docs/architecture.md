@@ -44,8 +44,24 @@ flowchart LR
 
 ## 1. Dual-Mode Tokenizer (`src/tokflame/tokenizer.py`)
 
-- **Zero-Dependency Default (`bpe-calibrated`):** Splits text along BPE-aligned lexical boundaries (camelCase transitions, snake_case identifiers, JSON punctuation runs, numeric groups, CJK ideographs at ~1.35 tok/char, and base64/high-entropy streams at ~1 tok/2.65 chars). This allows `uvx tokflame` to execute offline in `<150ms` with zero native C-extension downloads.
-- **Optional Exact Backend (`tiktoken:o200k_base`):** When `pip install "tokflame[exact]"` is installed, `tokenizer.py` automatically detects `tiktoken` and uses `o200k_base` with per-provider calibration multipliers.
+- **Zero-Dependency Default (`bpe-calibrated`):** Splits text along BPE-aligned lexical boundaries (camelCase transitions, snake_case identifiers, JSON punctuation runs, numeric groups, CJK ideographs at ~1.35 tok/char, and base64/high-entropy streams at ~1 tok/2.65 chars). No native extension or vocabulary file is needed, so it runs offline; the CLI starts in about 0.1–0.15 s once installed (measured on Linux).
+- **Optional Exact Backend (`tiktoken:o200k_base`):** When `tiktoken` is installed (`pip install "tokflame[exact]"`, or before the PyPI release `pip install "tokflame[exact] @ git+https://github.com/zz0813/tokflame"`), `tokenizer.py` detects it and counts with `o200k_base`. For Claude profiles the count is multiplied by 1.04; Anthropic and Google do not publish their tokenizers, so that factor is not measured.
+
+### How close the estimate is
+
+`scripts/tokenizer_accuracy.py` compares the default estimator with `o200k_base` on this repository's docs and Python source, the demo workspace's rule files, `SKILL.md` files and MCP tool schemas, and fixed CJK and base64 samples. CI runs it on every pull request and writes the table to the job summary (`Token Estimate Accuracy`). Result on 2026-12-13 (positive = tokflame counts more than `o200k_base`):
+
+| Content | Error vs `o200k_base` |
+| :--- | ---: |
+| Markdown docs | +7.5% |
+| Agent rule files and `SKILL.md` | +16.5% |
+| Python source | +16.6% |
+| MCP tool schemas (JSON) | +32.4% |
+| CJK text | +63.0% |
+| Base64 blobs | −43.5% |
+| All samples together | +4.6% |
+
+The total looks small only because the base64 under-count offsets the rest. For the content tokflame mostly reports on (MCP schemas, rule files), the estimate runs high, so cold-start totals and `TF001` sizes lean high. Use the exact backend when the number matters. This compares with OpenAI's encoding only; Claude and Gemini counts are not checked.
 
 ## 2. Eager vs. Lazy Progressive-Disclosure Accounting (`src/tokflame/scanner.py`)
 
@@ -78,7 +94,7 @@ LLM inference providers cache KV tensors strictly across **byte-identical token 
 | Rule | Severity | Detection Mechanism |
 | :--- | :--- | :--- |
 | `TF001` | `WARNING` / `ERROR` | Eager MCP server schema footprint `>= 2,500` / `>= 5,000` tokens. |
-| `TF002` | `WARNING` | 4-gram word-shingle Jaccard similarity `>= 0.40` across multiple root instruction files (`AGENTS.md` vs `CLAUDE.md`, etc.). |
+| `TF002` | `WARNING` / `INFO` | 4-gram word-shingle Jaccard similarity `>= 0.40` across instruction files (`AGENTS.md` vs `CLAUDE.md`, etc.). `WARNING` with wasted tokens only when one agent loads both files; otherwise `INFO` with zero wasted tokens. |
 | `TF003` | `WARNING` | Regex match for ISO-8601 timestamps, `{{NOW}}`/`{{TIMESTAMP}}` macros, or `$(date ...)` substitutions inside static prefixes. |
 | `TF004` | `INFO` | Collection/search/log MCP tools missing `limit` / `maxResults` / `maxChars` / `cursor` schema bounds. |
 | `TF005` | `WARNING` | `SKILL.md` eager YAML frontmatter exceeding `180` tokens. |

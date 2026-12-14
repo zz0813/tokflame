@@ -6,6 +6,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from tokflame.agents import SHARED
 from tokflame.models import Diagnostic, FlameNode, Severity
 
 # Volatile runtime tokens that bust prefix KV caches when embedded in static prompts/schemas
@@ -73,6 +74,14 @@ def _word_shingles(text: str, k: int = 4) -> set[str]:
     if len(words) < k:
         return set(words)
     return {" ".join(words[i : i + k]) for i in range(len(words) - k + 1)}
+
+
+def _target_agents(target: RuleTargetText) -> set[str]:
+    """Agents that load a rule file; an unknown owner counts as every agent."""
+    agents = target.meta.get("agents")
+    if not isinstance(agents, list) or not agents or SHARED in agents:
+        return {SHARED}
+    return {str(a) for a in agents}
 
 
 def _line_of_offset(text: str, offset: int) -> int:
@@ -211,17 +220,31 @@ def run_diagnostics(
             jaccard = len(sa & sb) / union
             if jaccard >= 0.40:
                 dup_tokens = round(min(a.tokens, b.tokens) * min(1.0, jaccard + 0.15))
+                agents_a, agents_b = _target_agents(a), _target_agents(b)
+                if SHARED in agents_a or SHARED in agents_b:
+                    both = sorted((agents_a | agents_b) - {SHARED}) or ["every agent"]
+                else:
+                    both = sorted(agents_a & agents_b)
+                if both:
+                    # One agent session reads both files, so the overlap is paid every session.
+                    severity = Severity.WARNING
+                    wasted = dup_tokens
+                    cost = f"{', '.join(both)} load both, so ~{dup_tokens:,} tokens are paid twice per session"
+                else:
+                    # Different agents read each file: no context cost, but two copies to keep in sync.
+                    severity = Severity.INFO
+                    wasted = 0
+                    cost = "no single agent loads both, so this costs no context tokens, but the copies can drift apart"
                 findings.append(
                     Diagnostic(
                         rule_id="TF002",
-                        severity=Severity.WARNING,
+                        severity=severity,
                         title="Duplicate Cross-Agent Rule Files",
                         message=(
-                            f"'{a.location}' and '{b.location}' share {jaccard:.0%} 4-gram overlap "
-                            f"({dup_tokens:,} redundant tokens when harnesses load both)."
+                            f"'{a.location}' and '{b.location}' share {jaccard:.0%} 4-gram overlap ({cost})."
                         ),
                         location=f"{a.location} <-> {b.location}",
-                        wasted_tokens=dup_tokens,
+                        wasted_tokens=wasted,
                         remediation=(
                             "Keep AGENTS.md as the single canonical instruction file and symlink or "
                             "use a 1-line '@AGENTS.md' pointer in agent-specific files."

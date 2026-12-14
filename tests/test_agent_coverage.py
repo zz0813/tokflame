@@ -175,6 +175,24 @@ class ImportTests(unittest.TestCase):
         tf002 = [d for d in report.diagnostics if d.rule_id == "TF002"]
         self.assertEqual(tf002, [])
 
+    def test_tf002_is_info_with_no_cost_when_no_agent_loads_both(self) -> None:
+        body = "# Rules\n\n" + "Run the full test suite and the type checker before you push a branch. " * 20
+        report = _scan({"AGENTS.md": body, "CLAUDE.md": body})
+        tf002 = [d for d in report.diagnostics if d.rule_id == "TF002"]
+        self.assertEqual(len(tf002), 1)
+        self.assertEqual(tf002[0].severity.value, "info")
+        self.assertEqual(tf002[0].wasted_tokens, 0)
+        self.assertIn("no single agent loads both", tf002[0].message)
+
+    def test_tf002_counts_tokens_when_one_agent_loads_both(self) -> None:
+        body = "# Rules\n\n" + "Run the full test suite and the type checker before you push a branch. " * 20
+        report = _scan({"AGENTS.md": body, ".github/copilot-instructions.md": body})
+        tf002 = [d for d in report.diagnostics if d.rule_id == "TF002"]
+        self.assertEqual(len(tf002), 1)
+        self.assertEqual(tf002[0].severity.value, "warning")
+        self.assertGreater(tf002[0].wasted_tokens, 0)
+        self.assertIn("copilot load both", tf002[0].message)
+
     def test_import_outside_workspace_or_missing_is_ignored(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "repo"
