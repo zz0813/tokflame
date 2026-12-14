@@ -1,0 +1,668 @@
+{
+  "generated_at": "2026-12-14T19:26:14Z",
+  "tokflame_version": "0.1.0",
+  "model": "claude-4-sonnet",
+  "runner": {
+    "os": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+    "python": "3.12.16"
+  },
+  "servers": [
+    {
+      "name": "firecrawl",
+      "package": "firecrawl-mcp",
+      "version": "3.43.0",
+      "ecosystem": "npm",
+      "command": [
+        "npx",
+        "-y",
+        "firecrawl-mcp@3.43.0"
+      ],
+      "notes": "placeholder API key; tools/list only",
+      "ok": true,
+      "error": "",
+      "tool_count": 34,
+      "schema_tokens": 21041,
+      "tokens_per_tool": 619,
+      "top_tools": [
+        {
+          "name": "firecrawl_search",
+          "tokens": 2346
+        },
+        {
+          "name": "firecrawl_agent",
+          "tokens": 1736
+        },
+        {
+          "name": "people_company_search",
+          "tokens": 1492
+        },
+        {
+          "name": "people_company_enrich",
+          "tokens": 1360
+        },
+        {
+          "name": "firecrawl_feedback",
+          "tokens": 1321
+        }
+      ],
+      "findings": {
+        "TF001": 1,
+        "TF004": 11,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "chrome-devtools",
+      "package": "chrome-devtools-mcp",
+      "version": "1.16.0",
+      "ecosystem": "npm",
+      "command": [
+        "npx",
+        "-y",
+        "chrome-devtools-mcp@1.16.0"
+      ],
+      "notes": "",
+      "ok": true,
+      "error": "",
+      "tool_count": 37,
+      "schema_tokens": 7536,
+      "tokens_per_tool": 204,
+      "top_tools": [
+        {
+          "name": "emulate",
+          "tokens": 638
+        },
+        {
+          "name": "get_css_styles",
+          "tokens": 486
+        },
+        {
+          "name": "evaluate_script",
+          "tokens": 478
+        },
+        {
+          "name": "set_logpoints",
+          "tokens": 439
+        },
+        {
+          "name": "list_console_messages",
+          "tokens": 363
+        }
+      ],
+      "findings": {
+        "TF001": 1,
+        "TF004": 5,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "notion",
+      "package": "@notionhq/notion-mcp-server",
+      "version": "2.6.1",
+      "ecosystem": "npm",
+      "command": [
+        "npx",
+        "-y",
+        "@notionhq/notion-mcp-server@2.6.1"
+      ],
+      "notes": "",
+      "ok": true,
+      "error": "",
+      "tool_count": 24,
+      "schema_tokens": 4741,
+      "tokens_per_tool": 198,
+      "top_tools": [
+        {
+          "name": "API-update-page-markdown",
+          "tokens": 910
+        },
+        {
+          "name": "API-post-search",
+          "tokens": 623
+        },
+        {
+          "name": "API-patch-page",
+          "tokens": 408
+        },
+        {
+          "name": "API-post-page",
+          "tokens": 314
+        },
+        {
+          "name": "API-query-data-source",
+          "tokens": 263
+        }
+      ],
+      "findings": {
+        "TF001": 1,
+        "TF004": 0,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "playwright",
+      "package": "@playwright/mcp",
+      "version": "0.0.86",
+      "ecosystem": "npm",
+      "command": [
+        "npx",
+        "-y",
+        "@playwright/mcp@0.0.86",
+        "--headless"
+      ],
+      "notes": "",
+      "ok": true,
+      "error": "",
+      "tool_count": 25,
+      "schema_tokens": 3860,
+      "tokens_per_tool": 154,
+      "top_tools": [
+        {
+          "name": "browser_take_screenshot",
+          "tokens": 359
+        },
+        {
+          "name": "browser_emulate_media",
+          "tokens": 283
+        },
+        {
+          "name": "browser_find",
+          "tokens": 261
+        },
+        {
+          "name": "browser_fill_form",
+          "tokens": 255
+        },
+        {
+          "name": "browser_drop",
+          "tokens": 227
+        }
+      ],
+      "findings": {
+        "TF001": 1,
+        "TF004": 3,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "aws-documentation",
+      "package": "awslabs.aws-documentation-mcp-server",
+      "version": "1.2.8",
+      "ecosystem": "pypi",
+      "command": [
+        "uvx",
+        "--from",
+        "awslabs.aws-documentation-mcp-server==1.2.8",
+        "awslabs.aws-documentation-mcp-server"
+      ],
+      "notes": "",
+      "ok": true,
+      "error": "",
+      "tool_count": 5,
+      "schema_tokens": 3684,
+      "tokens_per_tool": 737,
+      "top_tools": [
+        {
+          "name": "search_documentation",
+          "tokens": 1008
+        },
+        {
+          "name": "search_table",
+          "tokens": 899
+        },
+        {
+          "name": "read_sections",
+          "tokens": 706
+        },
+        {
+          "name": "read_documentation",
+          "tokens": 624
+        },
+        {
+          "name": "recommend",
+          "tokens": 447
+        }
+      ],
+      "findings": {
+        "TF001": 1,
+        "TF004": 2,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "supabase",
+      "package": "@supabase/mcp-server-supabase",
+      "version": "0.21.0",
+      "ecosystem": "npm",
+      "command": [
+        "npx",
+        "-y",
+        "@supabase/mcp-server-supabase@0.21.0",
+        "--read-only"
+      ],
+      "notes": "placeholder token; tools/list only",
+      "ok": true,
+      "error": "",
+      "tool_count": 23,
+      "schema_tokens": 3497,
+      "tokens_per_tool": 152,
+      "top_tools": [
+        {
+          "name": "query_logs",
+          "tokens": 885
+        },
+        {
+          "name": "run_notebook",
+          "tokens": 520
+        },
+        {
+          "name": "search_docs",
+          "tokens": 449
+        },
+        {
+          "name": "execute_sql",
+          "tokens": 179
+        },
+        {
+          "name": "get_issues",
+          "tokens": 176
+        }
+      ],
+      "findings": {
+        "TF001": 1,
+        "TF004": 12,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "filesystem",
+      "package": "@modelcontextprotocol/server-filesystem",
+      "version": "2.4.2",
+      "ecosystem": "npm",
+      "command": [
+        "npx",
+        "-y",
+        "@modelcontextprotocol/server-filesystem@2.4.2",
+        "/tmp"
+      ],
+      "notes": "",
+      "ok": true,
+      "error": "",
+      "tool_count": 16,
+      "schema_tokens": 2912,
+      "tokens_per_tool": 182,
+      "top_tools": [
+        {
+          "name": "edit_file",
+          "tokens": 415
+        },
+        {
+          "name": "directory_tree",
+          "tokens": 333
+        },
+        {
+          "name": "search_files",
+          "tokens": 316
+        },
+        {
+          "name": "read_text_file",
+          "tokens": 246
+        },
+        {
+          "name": "append_file",
+          "tokens": 177
+        }
+      ],
+      "findings": {
+        "TF001": 1,
+        "TF004": 4,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "tavily",
+      "package": "tavily-mcp",
+      "version": "0.2.22",
+      "ecosystem": "npm",
+      "command": [
+        "npx",
+        "-y",
+        "tavily-mcp@0.2.22"
+      ],
+      "notes": "placeholder API key; tools/list only",
+      "ok": true,
+      "error": "",
+      "tool_count": 5,
+      "schema_tokens": 2015,
+      "tokens_per_tool": 403,
+      "top_tools": [
+        {
+          "name": "tavily_search",
+          "tokens": 759
+        },
+        {
+          "name": "tavily_crawl",
+          "tokens": 513
+        },
+        {
+          "name": "tavily_map",
+          "tokens": 352
+        },
+        {
+          "name": "tavily_extract",
+          "tokens": 220
+        },
+        {
+          "name": "tavily_research",
+          "tokens": 171
+        }
+      ],
+      "findings": {
+        "TF001": 0,
+        "TF004": 1,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "git",
+      "package": "mcp-server-git",
+      "version": "2026.12.5",
+      "ecosystem": "pypi",
+      "command": [
+        "uvx",
+        "--from",
+        "mcp-server-git==2026.12.5",
+        "mcp-server-git"
+      ],
+      "notes": "",
+      "ok": true,
+      "error": "",
+      "tool_count": 14,
+      "schema_tokens": 1941,
+      "tokens_per_tool": 139,
+      "top_tools": [
+        {
+          "name": "git_log",
+          "tokens": 415
+        },
+        {
+          "name": "git_branch",
+          "tokens": 223
+        },
+        {
+          "name": "git_diff",
+          "tokens": 176
+        },
+        {
+          "name": "git_merge",
+          "tokens": 167
+        },
+        {
+          "name": "git_create_branch",
+          "tokens": 161
+        }
+      ],
+      "findings": {
+        "TF001": 0,
+        "TF004": 2,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "memory",
+      "package": "@modelcontextprotocol/server-memory",
+      "version": "2.2.3",
+      "ecosystem": "npm",
+      "command": [
+        "npx",
+        "-y",
+        "@modelcontextprotocol/server-memory@2.2.3"
+      ],
+      "notes": "",
+      "ok": true,
+      "error": "",
+      "tool_count": 9,
+      "schema_tokens": 1807,
+      "tokens_per_tool": 201,
+      "top_tools": [
+        {
+          "name": "search_nodes",
+          "tokens": 301
+        },
+        {
+          "name": "read_graph",
+          "tokens": 236
+        },
+        {
+          "name": "open_nodes",
+          "tokens": 231
+        },
+        {
+          "name": "delete_relations",
+          "tokens": 217
+        },
+        {
+          "name": "create_entities",
+          "tokens": 210
+        }
+      ],
+      "findings": {
+        "TF001": 0,
+        "TF004": 0,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "everything",
+      "package": "@modelcontextprotocol/server-everything",
+      "version": "2.4.1",
+      "ecosystem": "npm",
+      "command": [
+        "npx",
+        "-y",
+        "@modelcontextprotocol/server-everything@2.4.1",
+        "stdio"
+      ],
+      "notes": "MCP reference test server (exercises every protocol feature)",
+      "ok": true,
+      "error": "",
+      "tool_count": 16,
+      "schema_tokens": 1489,
+      "tokens_per_tool": 93,
+      "top_tools": [
+        {
+          "name": "gzip-file-as-resource",
+          "tokens": 263
+        },
+        {
+          "name": "get-header-params",
+          "tokens": 162
+        },
+        {
+          "name": "trigger-log-messages",
+          "tokens": 111
+        },
+        {
+          "name": "trigger-resource-update",
+          "tokens": 110
+        },
+        {
+          "name": "get-resource-reference",
+          "tokens": 106
+        }
+      ],
+      "findings": {
+        "TF001": 0,
+        "TF004": 1,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "context7",
+      "package": "@upstash/context7-mcp",
+      "version": "4.9.8",
+      "ecosystem": "npm",
+      "command": [
+        "npx",
+        "-y",
+        "@upstash/context7-mcp@4.9.8"
+      ],
+      "notes": "",
+      "ok": true,
+      "error": "",
+      "tool_count": 2,
+      "schema_tokens": 1220,
+      "tokens_per_tool": 610,
+      "top_tools": [
+        {
+          "name": "query-docs",
+          "tokens": 643
+        },
+        {
+          "name": "resolve-library-id",
+          "tokens": 577
+        }
+      ],
+      "findings": {
+        "TF001": 0,
+        "TF004": 1,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "time",
+      "package": "mcp-server-time",
+      "version": "2026.12.5",
+      "ecosystem": "pypi",
+      "command": [
+        "uvx",
+        "--from",
+        "mcp-server-time==2026.12.5",
+        "mcp-server-time"
+      ],
+      "notes": "",
+      "ok": true,
+      "error": "",
+      "tool_count": 3,
+      "schema_tokens": 537,
+      "tokens_per_tool": 179,
+      "top_tools": [
+        {
+          "name": "get_time_ago",
+          "tokens": 262
+        },
+        {
+          "name": "convert_time",
+          "tokens": 189
+        },
+        {
+          "name": "get_current_time",
+          "tokens": 86
+        }
+      ],
+      "findings": {
+        "TF001": 0,
+        "TF004": 0,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "sequential-thinking",
+      "package": "@modelcontextprotocol/server-sequential-thinking",
+      "version": "2.2.1",
+      "ecosystem": "npm",
+      "command": [
+        "npx",
+        "-y",
+        "@modelcontextprotocol/server-sequential-thinking@2.2.1"
+      ],
+      "notes": "",
+      "ok": true,
+      "error": "",
+      "tool_count": 1,
+      "schema_tokens": 523,
+      "tokens_per_tool": 523,
+      "top_tools": [
+        {
+          "name": "sequentialthinking",
+          "tokens": 523
+        }
+      ],
+      "findings": {
+        "TF001": 0,
+        "TF004": 0,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "fetch",
+      "package": "mcp-server-fetch",
+      "version": "2026.12.5",
+      "ecosystem": "pypi",
+      "command": [
+        "uvx",
+        "--from",
+        "mcp-server-fetch==2026.12.5",
+        "mcp-server-fetch"
+      ],
+      "notes": "",
+      "ok": true,
+      "error": "",
+      "tool_count": 1,
+      "schema_tokens": 357,
+      "tokens_per_tool": 357,
+      "top_tools": [
+        {
+          "name": "fetch",
+          "tokens": 357
+        }
+      ],
+      "findings": {
+        "TF001": 0,
+        "TF004": 1,
+        "TF006": 0
+      }
+    },
+    {
+      "name": "tokflame",
+      "package": "tokflame",
+      "version": "checkout",
+      "ecosystem": "local",
+      "command": [
+        "python",
+        "-m",
+        "tokflame",
+        "mcp"
+      ],
+      "notes": "reference row: this repository's own server, measured from the checkout",
+      "ok": true,
+      "error": "",
+      "tool_count": 4,
+      "schema_tokens": 356,
+      "tokens_per_tool": 89,
+      "top_tools": [
+        {
+          "name": "tokflame_scan_workspace",
+          "tokens": 125
+        },
+        {
+          "name": "tokflame_export_flamegraph",
+          "tokens": 96
+        },
+        {
+          "name": "tokflame_analyze_trace",
+          "tokens": 87
+        },
+        {
+          "name": "tokflame_diff_snapshots",
+          "tokens": 48
+        }
+      ],
+      "findings": {
+        "TF001": 0,
+        "TF004": 0,
+        "TF006": 0
+      }
+    }
+  ]
+}
