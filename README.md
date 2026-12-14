@@ -283,3 +283,8 @@ Without extra packages it **estimates** tokens: it splits text the way OpenAI's 
 - 🤝 **[Contributing Guide](CONTRIBUTING.md)** · **[Security Policy](SECURITY.md)** · **[Code of Conduct](CODE_OF_CONDUCT.md)**
 
 Licensed under the [MIT License](LICENSE).
+
+---
+## Community
+
+本项目在 [LINUX DO](https://linux.do) 社区分享与推广，感谢佬友们的反馈。
