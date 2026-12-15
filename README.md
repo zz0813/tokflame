@@ -19,20 +19,18 @@ Works out of the box with **OpenAI Codex CLI** · **Claude Code** · **Cursor** 
 
 ## Try It (No API Keys)
 
-tokflame is not on PyPI yet, so run it straight from GitHub:
+Run it straight from PyPI:
 
 ```bash
-uvx --from git+https://github.com/zz0813/tokflame tokflame --demo
+uvx tokflame --demo
 ```
 
 Or install it once and use the `tokflame` command everywhere below:
 
 ```bash
-pipx install git+https://github.com/zz0813/tokflame    # or: pip install git+https://github.com/zz0813/tokflame
+pipx install tokflame    # or: pip install tokflame
 tokflame --demo
 ```
-
-*Coming with the first release: `uvx tokflame` / `pip install tokflame` from PyPI, a `v0` tag for the GitHub Action, and a container image.*
 
 ![tokflame generated SVG flamegraph preview](docs/flamegraph-preview.svg)
 
@@ -83,7 +81,7 @@ tokflame trace ./session-rollout.jsonl --model claude-4-sonnet --html trace.html
 Drop 6 lines into `.github/workflows/context-budget.yml`. It needs **zero secrets**; the scan itself takes well under a second:
 
 ```yaml
-- uses: zz0813/tokflame@main   # no release tag yet: pin a commit SHA for stable CI; `@v0` comes with the first release
+- uses: zz0813/tokflame@v0
   with:
     max-cold-tokens: "15000"
     min-score: "80"
@@ -254,7 +252,7 @@ Suppressed findings are counted in the report so they never disappear silently. 
 
 Zero mandatory dependencies means nothing else to download: tokflame runs offline in CI containers and on laptops, and starts in about 0.1–0.15 s once installed (measured on Linux).
 
-Without extra packages it **estimates** tokens: it splits text the way OpenAI's `o200k_base` tokenizer does before encoding, then prices each piece by what it is. Measured against tiktoken's `o200k_base` in CI, it is within about ±5% for rule files, `SKILL.md`, MCP tool schemas, Python, CJK text, hex ids and base64 taken together per type, and 5% to 8% low for this repository's Markdown docs, mostly because they repeat the name `tokflame`. Samples the estimator was not tuned on are reported separately, and CI fails if the total drifts past ±3% or a content type past ±10% (Markdown ±9%, Python ±4%) ([details and how to rerun](docs/architecture.md#how-close-the-estimate-is)). For exact `o200k_base` counts, install `tiktoken` (`pip install "tokflame[exact] @ git+https://github.com/zz0813/tokflame"`, or `tokflame[exact]` from PyPI once released) and tokflame switches automatically. Claude and Gemini tokenizers are not public, so counts for those models are estimates either way.
+Without extra packages it **estimates** tokens: it splits text the way OpenAI's `o200k_base` tokenizer does before encoding, then prices each piece by what it is. Measured against tiktoken's `o200k_base` in CI, it is within about ±5% for rule files, `SKILL.md`, MCP tool schemas, Python, CJK text, hex ids and base64 taken together per type, and 5% to 8% low for this repository's Markdown docs, mostly because they repeat the name `tokflame`. Samples the estimator was not tuned on are reported separately, and CI fails if the total drifts past ±3% or a content type past ±10% (Markdown ±9%, Python ±4%) ([details and how to rerun](docs/architecture.md#how-close-the-estimate-is)). For exact `o200k_base` counts, install `tiktoken` (`pip install "tokflame[exact]"`) and tokflame switches automatically. Claude and Gemini tokenizers are not public, so counts for those models are estimates either way.
 </details>
 
 <details>
@@ -267,9 +265,9 @@ Without extra packages it **estimates** tokens: it splits text the way OpenAI's 
 
 ## Roadmap
 
-- [x] **v0.1 (built, not on PyPI yet):** Workspace cold-start profiler, `TF001`–`TF006` diagnostics, LCP prefix-cache simulator, zero-CDN HTML & SVG flamegraphs, SARIF 2.1.0, GitHub Action, stdio MCP server.
+- [x] **v0.1 (released on PyPI):** Workspace cold-start profiler, `TF001`–`TF006` diagnostics, LCP prefix-cache simulator, zero-CDN HTML & SVG flamegraphs, SARIF 2.1.0, GitHub Action, stdio MCP server.
 - [x] **Done since v0.1 (not released yet):** `TF007` per-session MCP duplication rule and `tokflame mcp-ps`; `TF008` unmeasured MCP servers, `tokflame snapshot` and `probe`; per-agent cold-start counting for Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Copilot, Windsurf and Cline; `.tokflame.toml` ignores; `tokflame trace --latest` / `--list` session totals from `~/.claude/projects/` and `~/.codex/sessions/`; request-by-request cache-rebuild list for real Claude Code sessions.
-- [ ] **Next:** First PyPI release with tags and a container image; cache-rebuild list for Codex sessions (their logs report cached reads but no cache writes); Cursor session store.
+- [x] **Done:** First PyPI release (v0.1.0) with tags and a container image; cache-rebuild list for Codex sessions (their logs report cached reads but no cache writes); Cursor session store.
 - [x] **Done since v0.1 (not released yet):** `tokflame fix --dry-run` / `--write`: `AGENTS.md` canonicalization for duplicated `CLAUDE.md`, `GEMINI.md`, `.cursorrules` and Copilot instructions.
 - [ ] **Later:** lazy MCP router wrapper generator (`tokflame fix` lists the heaviest tools for now).
 - [ ] **Later:** VS Code / Cursor status-bar extension showing live workspace cold-start token badge.
