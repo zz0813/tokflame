@@ -1,5 +1,7 @@
 <div align="center">
 
+<!-- mcp-name: io.github.zz0813/tokflame -->
+
 # 🔥 tokflame
 
 **What your repository costs every coding agent before you type anything: rule files, skills and MCP schemas, counted per agent, gated in CI.**

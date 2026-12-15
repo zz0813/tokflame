@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.zz0813/tokflame",
+  "title": "tokflame",
+  "description": "Measure AI coding agent cold-start context cost: MCP schemas, rule files, skills, with diagnostics.",
+  "version": "0.1.1",
+  "repository": {
+    "url": "https://github.com/zz0813/tokflame",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "tokflame",
+      "version": "0.1.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeHint": "uvx",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}
