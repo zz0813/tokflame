@@ -11,6 +11,8 @@
 [![MCP Server](https://img.shields.io/badge/MCP-stdio%20server-8b5cf6)](docs/usage.md#5-connecting-tokflame-as-an-mcp-server-tokflame-mcp)
 [![CI](https://img.shields.io/github/actions/workflow/status/zz0813/tokflame/ci.yml?branch=main&label=CI)](.github/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![zz0813/tokflame MCP server](https://glama.ai/mcp/servers/zz0813/tokflame/badges/score.svg)](https://glama.ai/mcp/servers/zz0813/tokflame)
+
 
 Works out of the box with **OpenAI Codex CLI** · **Claude Code** · **Cursor** · **Gemini CLI** · **OpenCode** · **MCP Servers** ([what each agent loads](docs/usage.md#what-each-agent-loads))  
 **100% local & offline · Zero API keys · Zero mandatory dependencies · Zero telemetry**
