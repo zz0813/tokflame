@@ -304,3 +304,50 @@ class FrontmatterTests(unittest.TestCase):
         self.assertTrue(loads("windsurf", "---\ntrigger:\n---\n"))
         self.assertFalse(loads("windsurf", "---\ntrigger: manual\n---\n"))
         self.assertTrue(loads("cline", "---\ndescription: x\n---\n"))
+
+    def test_frontmatter_strips_inline_comments_and_preserves_quoted_hash(self) -> None:
+        from tokflame.agents import frontmatter_fields, loads_at_session_start
+
+        self.assertTrue(loads_at_session_start("cursor", "---\nalwaysApply: true # always\n---\n"))
+        fields = frontmatter_fields(
+            "---\n"
+            "alwaysApply: true # always\n"
+            'description: "C# and #1 rule"\n'
+            "title: 'F# #2' # trailing note\n"
+            "trigger: # empty value\n"
+            "url: https://example.com#section\n"
+            "---\n"
+        )
+        self.assertEqual(
+            fields,
+            {
+                "alwaysApply": "true",
+                "description": "C# and #1 rule",
+                "title": "F# #2",
+                "trigger": "",
+                "url": "https://example.com#section",
+            },
+        )
+
+    def test_parse_jsonc_preserves_comma_brace_inside_strings(self) -> None:
+        from tokflame.agents import parse_jsonc
+
+        raw = (
+            "// comment\n"
+            '{"mcpServers": {"s": {"command": "awk", "args": ["{print $1,}", "arr[0,]"],}},}\n'
+        )
+        parsed = parse_jsonc(raw)
+        self.assertIsInstance(parsed, dict)
+        self.assertEqual(parsed["mcpServers"]["s"]["args"], ["{print $1,}", "arr[0,]"])
+
+        escaped = '// c\n{"pattern": "a \\",}\\" b",}\n'
+        self.assertEqual(parse_jsonc(escaped), {"pattern": 'a ",}" b'})
+
+    def test_frontmatter_value_with_a_huge_whitespace_run_is_fast(self) -> None:
+        import time
+
+        from tokflame.agents import frontmatter_fields
+
+        started = time.perf_counter()
+        frontmatter_fields("---\nk: x" + " " * 200_000 + "y\n---\n")
+        self.assertLess(time.perf_counter() - started, 1.0)

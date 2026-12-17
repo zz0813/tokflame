@@ -36,7 +36,7 @@ MCP_TOOLS: list[dict[str, Any]] = [
                 },
                 "model": {
                     "type": "string",
-                    "description": "Model profile: claude-4-sonnet, gpt-5-codex, or gemini-2.5-pro.",
+                    "description": "Model profile name or alias (see `tokflame --help`).",
                     "default": DEFAULT_MODEL,
                 },
             },

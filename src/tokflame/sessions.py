@@ -275,7 +275,7 @@ def _validate_agent(agent: str) -> None:
 
 def _iter_jsonl_dicts(path: Path) -> Iterator[dict[str, Any]]:
     # Stream line-by-line so message content never accumulates in memory.
-    with path.open("r", encoding="utf-8", errors="replace") as handle:
+    with path.open("r", encoding="utf-8-sig", errors="replace") as handle:
         for raw_line in handle:
             line = raw_line.strip()
             if not line:

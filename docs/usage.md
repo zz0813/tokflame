@@ -2,10 +2,10 @@
 
 ## 1. Zero-Config Demo (No API Keys, 100% Offline)
 
-tokflame is not on PyPI yet. Install it from GitHub (or run it once with `uvx --from git+https://github.com/zz0813/tokflame tokflame ...`):
+Run it straight from PyPI with `uvx tokflame --demo`, or install it once:
 
 ```bash
-pipx install git+https://github.com/zz0813/tokflame
+pipx install tokflame    # or: pip install tokflame
 ```
 
 Then try it on the built-in enterprise monorepo & 8-turn cache-bust fixtures:
@@ -110,7 +110,8 @@ tokflame fix --demo               # the edits for the built-in demo workspace
 
 - `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`, `GEMINI.md`: replace the file with `@AGENTS.md` followed by the lines (and their section headings) that `AGENTS.md` doesn't have. Claude Code and Gemini CLI both expand `@` imports.
 - `.cursorrules`, `.github/copilot-instructions.md` and other files whose agents already read `AGENTS.md`: remove the repeated lines, or delete the file when nothing else is left.
-- Files read by an agent that neither reads `AGENTS.md` nor expands `@` imports (for example `.windsurfrules`): a note only.
+- Files read by an agent that neither reads `AGENTS.md` nor expands `@` imports: a note only.
+- Files that are already symlinks (the setup `TF002` recommends) are left alone and listed as a note.
 
 Lines are compared after trimming spaces and list markers, so reworded duplicates stay and are worth a manual look. `--write` refuses to touch a file that changed since it was read. MCP servers are never edited: servers over 2,500 tokens are listed with their five most expensive tools.
 
@@ -167,7 +168,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: zz0813/tokflame@main   # no release tag yet; pin a commit SHA for stable CI
+      - uses: zz0813/tokflame@v0
         with:
           max-cold-tokens: "15000"
           min-score: "80"

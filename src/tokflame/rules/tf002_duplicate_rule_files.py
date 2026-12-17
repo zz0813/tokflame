@@ -12,12 +12,22 @@ from tokflame.rules.base import Rule, RuleTargetText
 MIN_TOKENS = 80
 # Share of shared 4-word sequences (Jaccard) from which two files count as duplicates.
 MIN_OVERLAP = 0.40
+# CJK has no spaces between words, so its runs become character bigrams; every other script
+# (Latin, Cyrillic, Arabic, ...) is split into words.
+_CJK = "\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af"
+_TOKEN_RE = re.compile(rf"(?P<cjk>[{_CJK}]+)|(?P<word>[^\W{_CJK}]{{2,}})")
 
 
 def word_shingles(text: str, k: int = 4) -> set[str]:
-    words = re.findall(r"[a-z0-9_]{2,}", text.lower())
+    words: list[str] = []
+    for match in _TOKEN_RE.finditer(text.lower()):
+        tok = match.group(0)
+        if match.lastgroup == "cjk" and len(tok) > 1:
+            words.extend(tok[i : i + 2] for i in range(len(tok) - 1))
+        else:
+            words.append(tok)
     if len(words) < k:
-        return set(words)
+        return set()  # too short to compare: a few shared tool names are not a duplicate
     return {" ".join(words[i : i + k]) for i in range(len(words) - k + 1)}
 
 

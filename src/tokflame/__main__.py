@@ -1,5 +1,7 @@
 """Module entrypoint for `python -m tokflame`."""
 
+from __future__ import annotations
+
 import sys
 
 from tokflame.cli import main

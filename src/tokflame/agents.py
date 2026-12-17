@@ -114,7 +114,32 @@ def rule_activation(path: str) -> str:
 
 
 _FRONTMATTER_RE = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
-_FIELD_RE = re.compile(r"^([A-Za-z_][\w-]*)[ \t]*:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
+_FIELD_RE = re.compile(r"^([A-Za-z_][\w-]*)[ \t]*:(.*)$", re.MULTILINE)  # value is stripped by the parser
+_INLINE_COMMENT_RE = re.compile(r"(?<![ \t])[ \t]+#.*$")
+
+
+def _parse_frontmatter_value(raw: str) -> str:
+    val = raw.strip()
+    if not val:
+        return ""
+    if val[0] in ("'", '"'):
+        quote = val[0]
+        i = 1
+        while i < len(val):
+            ch = val[i]
+            if quote == '"' and ch == "\\" and i + 1 < len(val):
+                i += 2
+                continue
+            if ch == quote:
+                rest = val[i + 1 :].strip()
+                if not rest or rest.startswith("#"):
+                    return val[1:i]
+                break
+            i += 1
+        return val.strip("'\"")
+    if val.startswith("#"):
+        return ""
+    return _INLINE_COMMENT_RE.sub("", val).strip()
 
 
 def frontmatter_fields(content: str) -> dict[str, str]:
@@ -124,7 +149,7 @@ def frontmatter_fields(content: str) -> dict[str, str]:
         return {}
     fields: dict[str, str] = {}
     for key, value in _FIELD_RE.findall(match.group(1)):
-        fields[key] = value.strip().strip("'\"")
+        fields[key] = _parse_frontmatter_value(value)
     return fields
 
 
@@ -179,6 +204,40 @@ def mcp_config_agents(path: str) -> tuple[str, ...]:
     return MCP_CONFIG_FILES.get(path, ())
 
 
+def _strip_trailing_commas(text: str) -> str:
+    out: list[str] = []
+    i, n = 0, len(text)
+    in_str = False
+    while i < n:
+        ch = text[i]
+        if in_str:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+            i += 1
+        elif ch == '"':
+            in_str = True
+            out.append(ch)
+            i += 1
+        elif ch == ",":
+            j = i + 1
+            while j < n and text[j] in " \t\r\n":
+                j += 1
+            if j < n and text[j] in "}]":
+                i += 1
+                continue
+            out.append(ch)
+            i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
 def parse_jsonc(raw: str) -> Any:
     """Parse JSON that may contain // and /* */ comments and trailing commas (VS Code, OpenCode)."""
     try:
@@ -212,7 +271,7 @@ def parse_jsonc(raw: str) -> Any:
         else:
             out.append(ch)
             i += 1
-    cleaned = re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+    cleaned = _strip_trailing_commas("".join(out))
     try:
         return json.loads(cleaned)
     except json.JSONDecodeError:

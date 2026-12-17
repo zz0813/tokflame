@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import unittest
+from unittest.mock import patch
 
 from tokflame.models import FlameNode
 from tokflame.tokenizer import (
@@ -19,6 +20,19 @@ from tokflame.tokenizer import (
 class TokenizerAndModelsTests(unittest.TestCase):
     def test_empty_string_returns_zero(self) -> None:
         self.assertEqual(count_tokens(""), 0)
+
+    def test_tiktoken_passes_disallowed_special_empty_tuple(self) -> None:
+        class _FakeEncoder:
+            def encode(self, text: str, *, disallowed_special: object = "all") -> list[int]:
+                if disallowed_special != () and "<|endoftext|>" in text:
+                    raise ValueError(
+                        "Encountered text corresponding to disallowed special token '<|endoftext|>'."
+                    )
+                return [1] * len(text.split())
+
+        sample = "Prompt docs mentioning <|endoftext|> literal marker."
+        with patch("tokflame.tokenizer._load_optional_tiktoken", return_value=_FakeEncoder()):
+            self.assertEqual(count_tokens(sample), len(sample.split()))
 
     def test_prose_code_and_cjk_token_counts_are_monotonic(self) -> None:
         short = count_tokens("Run unit tests.", prefer_heuristic=True)

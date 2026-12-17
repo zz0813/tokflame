@@ -22,7 +22,13 @@ from tokflame.cache_sim import analyze_trace_file, analyze_trace_lines
 from tokflame.config import ConfigError, load_config
 from tokflame.diagnostics import snapshot_filename
 from tokflame.diffing import diff_snapshot_files
-from tokflame.fix import apply_edits, mcp_notes, plan_agents_md_fixes, render_plan_text
+from tokflame.fix import (
+    apply_edits,
+    mcp_notes,
+    plan_agents_md_fixes,
+    render_plan_text,
+    traverses_link,
+)
 from tokflame.fixtures import build_demo_trace_lines, build_demo_workspace_files
 from tokflame.mcp_server import serve_stdio
 from tokflame.models import ScanReport, Severity, TraceReport
@@ -64,6 +70,7 @@ from tokflame.sessions import (
     searched_locations,
 )
 from tokflame.tokenizer import (
+    _MODEL_ALIASES,
     DEFAULT_MODEL,
     MODEL_PROFILES,
     get_model_profile,
@@ -89,7 +96,18 @@ def _should_use_color(no_color_flag: bool) -> bool:
     return bool(getattr(sys.stdout, "isatty", lambda: False)())
 
 
+def _model_arg(value: str) -> str:
+    try:
+        return get_model_profile(value).name
+    except ValueError as exc:
+        aliases = ", ".join(sorted(_MODEL_ALIASES))
+        raise argparse.ArgumentTypeError(f"{exc} (aliases: {aliases})") from exc
+
+
 def _build_parser() -> argparse.ArgumentParser:
+    model_choices = ", ".join(sorted(MODEL_PROFILES))
+    model_aliases = ", ".join(sorted(_MODEL_ALIASES))
+    sub_model_help = f"Target model profile or alias ({model_choices}; aliases: {model_aliases})."
     parser = argparse.ArgumentParser(
         prog="tokflame",
         description=(
@@ -116,8 +134,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--model",
         default=DEFAULT_MODEL,
-        choices=sorted(MODEL_PROFILES),
-        help=f"Target model context & pricing profile (default: {DEFAULT_MODEL}).",
+        type=_model_arg,
+        metavar="MODEL",
+        help=(
+            f"Target model context & pricing profile (default: {DEFAULT_MODEL}; "
+            f"profiles: {model_choices}; aliases: {model_aliases})."
+        ),
     )
     parser.add_argument("--no-color", action="store_true", help="Disable ANSI terminal colors.")
 
@@ -127,7 +149,13 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # tokflame demo
     p_demo = sub.add_parser("demo", help="Run full offline cold-start + prompt-cache demo.")
-    p_demo.add_argument("--model", default=argparse.SUPPRESS, choices=sorted(MODEL_PROFILES))
+    p_demo.add_argument(
+        "--model",
+        default=argparse.SUPPRESS,
+        type=_model_arg,
+        metavar="MODEL",
+        help=sub_model_help,
+    )
     p_demo.add_argument("--format", default="text", choices=["text", "json", "markdown"])
     p_demo.add_argument("--html", metavar="FILE", default=argparse.SUPPRESS, help="Export interactive HTML flamegraph.")
     p_demo.add_argument("--svg", metavar="FILE", default=argparse.SUPPRESS, help="Export vector SVG flamegraph.")
@@ -138,7 +166,13 @@ def _build_parser() -> argparse.ArgumentParser:
     p_scan = sub.add_parser("scan", help="Profile workspace rules, skills, and MCP tool schemas.")
     p_scan.add_argument("path", nargs="?", default=".", help="Workspace directory (default: .)")
     p_scan.add_argument("--demo", action="store_true", help="Scan built-in demo workspace fixture.")
-    p_scan.add_argument("--model", default=argparse.SUPPRESS, choices=sorted(MODEL_PROFILES))
+    p_scan.add_argument(
+        "--model",
+        default=argparse.SUPPRESS,
+        type=_model_arg,
+        metavar="MODEL",
+        help=sub_model_help,
+    )
     p_scan.add_argument(
         "--probe-mcp",
         action="store_true",
@@ -167,7 +201,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_trace.add_argument("-n", "--limit", type=int, default=10, help="Sessions for --list (default: 10).")
     p_trace.add_argument("--agent", default="auto", choices=["auto", "claude-code", "codex"])
-    p_trace.add_argument("--model", default=argparse.SUPPRESS, choices=sorted(MODEL_PROFILES))
+    p_trace.add_argument(
+        "--model",
+        default=argparse.SUPPRESS,
+        type=_model_arg,
+        metavar="MODEL",
+        help=sub_model_help,
+    )
     p_trace.add_argument("--format", default="text", choices=["text", "json"])
     p_trace.add_argument("--out", metavar="FILE", help="Write report output to file.")
     p_trace.add_argument("--html", metavar="FILE", default=argparse.SUPPRESS, help="Export interactive HTML report.")
@@ -182,7 +222,13 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Run CI gate against a clean, well-optimized demo fixture (passes gate).",
     )
-    p_check.add_argument("--model", default=argparse.SUPPRESS, choices=sorted(MODEL_PROFILES))
+    p_check.add_argument(
+        "--model",
+        default=argparse.SUPPRESS,
+        type=_model_arg,
+        metavar="MODEL",
+        help=sub_model_help,
+    )
     p_check.add_argument("--probe-mcp", action="store_true")
     p_check.add_argument(
         "--max-cold-tokens",
@@ -230,7 +276,13 @@ def _build_parser() -> argparse.ArgumentParser:
     p_badge = sub.add_parser("badge", help="Write a README badge (SVG or shields.io endpoint JSON).")
     p_badge.add_argument("path", nargs="?", default=".", help="Workspace directory (default: .)")
     p_badge.add_argument("--demo", action="store_true", help="Badge for the built-in demo workspace.")
-    p_badge.add_argument("--model", default=argparse.SUPPRESS, choices=sorted(MODEL_PROFILES))
+    p_badge.add_argument(
+        "--model",
+        default=argparse.SUPPRESS,
+        type=_model_arg,
+        metavar="MODEL",
+        help=sub_model_help,
+    )
     p_badge.add_argument(
         "--probe-mcp",
         action="store_true",
@@ -247,7 +299,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_probe.add_argument("--name", help="Server label (default: derived from the command).")
     p_probe.add_argument("--timeout", type=float, default=30.0, help="Seconds (default: 30).")
-    p_probe.add_argument("--model", default=argparse.SUPPRESS, choices=sorted(MODEL_PROFILES))
+    p_probe.add_argument(
+        "--model",
+        default=argparse.SUPPRESS,
+        type=_model_arg,
+        metavar="MODEL",
+        help=sub_model_help,
+    )
     p_probe.add_argument("--format", default="text", choices=["text", "json"])
     p_probe.add_argument("server_cmd", nargs=argparse.REMAINDER, help="-- <command> [args...]")
 
@@ -520,6 +578,11 @@ def _cmd_fix(args: argparse.Namespace) -> int:
             print(f"error: {exc}", file=sys.stderr)
             return 2
     plan = plan_agents_md_fixes(files)
+    if root_dir is not None:
+        # A rule file that is already a symlink (the setup TF002 recommends) is shared, not duplicated.
+        linked = [e.path for e in plan.edits if traverses_link(root_dir, e.path)]
+        plan.edits = [e for e in plan.edits if e.path not in linked]
+        plan.notes.extend(f"{p} is a symlink; left as it is." for p in linked)
     report = analyze_workspace_files(
         workspace_label="fix",
         files_map=files,
@@ -592,7 +655,10 @@ def _cmd_snapshot(args: argparse.Namespace) -> int:
         # Only the tool list is written; launch args and env can hold secrets
         payload = {"server": entry.name, "tools": result.raw_tools}
         path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        rel = path.relative_to(root).as_posix()
+        try:
+            rel = path.resolve().relative_to(root).as_posix()
+        except ValueError:
+            rel = str(path)
         print(f"wrote {rel}: {result.tool_count} tools, {result.schema_tokens:,} eager tokens")
     return 1 if failed else 0
 

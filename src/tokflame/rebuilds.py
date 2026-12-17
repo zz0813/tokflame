@@ -107,7 +107,7 @@ def _as_int(value: object) -> int:
 
 
 def _iter_records(path: Path) -> Iterator[dict[str, Any]]:
-    with path.open("r", encoding="utf-8", errors="replace") as handle:
+    with path.open("r", encoding="utf-8-sig", errors="replace") as handle:
         for raw in handle:
             line = raw.strip()
             if not line:
@@ -193,10 +193,26 @@ def _format_gap(seconds: float) -> str:
     return f"{hours}h{minutes:02d}m"
 
 
-def _reason(prev: RequestUsage, cur: RequestUsage, gap: float | None) -> str:
-    ttl = _TTL_1H_SECONDS if prev.cache_write_1h_tokens > 0 else _TTL_5M_SECONDS
-    if gap is not None and gap > ttl:
-        return f"cache expired: idle {_format_gap(gap)} (TTL {ttl // 60}m)"
+def _gap_seconds(prev_ts: str, cur_ts: str) -> float | None:
+    t_prev, t_cur = _parse_ts(prev_ts), _parse_ts(cur_ts)
+    if t_prev is None or t_cur is None:
+        return None
+    prev_aware = t_prev.tzinfo is not None and t_prev.tzinfo.utcoffset(t_prev) is not None
+    cur_aware = t_cur.tzinfo is not None and t_cur.tzinfo.utcoffset(t_cur) is not None
+    if prev_aware != cur_aware:
+        return None
+    gap = (t_cur - t_prev).total_seconds()
+    return None if gap < 0 else gap
+
+
+def _reason(
+    prev: RequestUsage,
+    cur: RequestUsage,
+    gap: float | None,
+    ttl_seconds: int = _TTL_5M_SECONDS,
+) -> str:
+    if gap is not None and gap > ttl_seconds:
+        return f"cache expired: idle {_format_gap(gap)} (TTL {ttl_seconds // 60}m)"
     if cur.model != prev.model:
         return f"model switched: {prev.model} -> {cur.model}"
     if cur.compacted_before:
@@ -212,8 +228,13 @@ def find_rebuilds(
 ) -> RebuildTimeline:
     """Find requests that wrote again a prefix the previous request had cached."""
     rebuilds: list[CacheRebuild] = []
+    ttl_1h = False
     for prev, cur in pairwise(requests):
-        could_read = min(prev.prompt_tokens, cur.prompt_tokens)
+        if prev.cache_write_1h_tokens > 0:
+            ttl_1h = True
+        elif prev.cache_write_tokens > 0:
+            ttl_1h = False
+        could_read = min(prev.cache_read_tokens + prev.cache_write_tokens, cur.prompt_tokens)
         lost = could_read - cur.cache_read_tokens
         if (
             cur.cache_write_tokens < _MIN_REBUILD_TOKENS
@@ -222,8 +243,8 @@ def find_rebuilds(
         ):
             continue
         lost = min(lost, cur.cache_write_tokens)
-        t_prev, t_cur = _parse_ts(prev.timestamp), _parse_ts(cur.timestamp)
-        gap = (t_cur - t_prev).total_seconds() if t_prev and t_cur else None
+        gap = _gap_seconds(prev.timestamp, cur.timestamp)
+        ttl_seconds = _TTL_1H_SECONDS if ttl_1h else _TTL_5M_SECONDS
         profile = resolve(cur.model)
         multiplier = _WRITE_1H_MULTIPLIER if cur.cache_write_1h_tokens else _WRITE_5M_MULTIPLIER
         per_token = (
@@ -234,7 +255,7 @@ def find_rebuilds(
                 request=cur,
                 gap_seconds=gap,
                 lost_tokens=lost,
-                reason=_reason(prev, cur, gap),
+                reason=_reason(prev, cur, gap, ttl_seconds),
                 extra_cost_usd=lost * per_token,
             )
         )

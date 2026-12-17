@@ -47,6 +47,8 @@ class TokenizerAccuracyScriptTests(unittest.TestCase):
         self.assertIn("python-code (held out)", groups)
         self.assertIn("cjk-text (held out)", groups)
         self.assertIn("markdown-docs (held out)", groups)
+        names = {s.name for s in corpus}
+        self.assertIn("src/tokflame/rules/base.py", names)
 
     def test_measure_sums_and_error(self) -> None:
         corpus = [acc.Sample("a", "x", "hello world"), acc.Sample("a", "y", "foo bar baz")]

@@ -45,7 +45,7 @@ flowchart LR
 ## 1. Dual-Mode Tokenizer (`src/tokflame/tokenizer.py`)
 
 - **Zero-Dependency Default (`bpe-calibrated`):** Splits text with a Python `re` copy of `o200k_base`'s pre-tokenizer pattern (words with an optional leading space or mark, camelCase parts, digit groups of up to three, punctuation runs, newline and space runs), then prices each piece: common words and identifier parts one token up to a length, letter runs that do not look like words about 2.4 letters per token, punctuation runs about 2 characters per token, Chinese characters 0.88 tokens each (0.62 in text detected as Simplified Chinese), kana 0.62, Hangul 0.75, and base64-looking runs of 32+ characters 1.47 characters per token. No native extension or vocabulary file is needed, so it runs offline; the CLI starts in about 0.1–0.15 s once installed (measured on Linux).
-- **Optional Exact Backend (`tiktoken:o200k_base`):** When `tiktoken` is installed (`pip install "tokflame[exact]"`, or before the PyPI release `pip install "tokflame[exact] @ git+https://github.com/zz0813/tokflame"`), `tokenizer.py` detects it and counts with `o200k_base`. For Claude profiles the count is multiplied by 1.04; Anthropic and Google do not publish their tokenizers, so that factor is not measured.
+- **Optional Exact Backend (`tiktoken:o200k_base`):** When `tiktoken` is installed (`pip install "tokflame[exact]"`), `tokenizer.py` detects it and counts with `o200k_base`. For Claude profiles the count is multiplied by 1.04; Anthropic and Google do not publish their tokenizers, so that factor is not measured.
 
 ### How close the estimate is
 
@@ -101,8 +101,9 @@ LLM inference providers cache KV tensors strictly across **byte-identical token 
 | `TF003` | `WARNING` | Regex match for ISO-8601 timestamps, `{{NOW}}`/`{{TIMESTAMP}}` macros, or `$(date ...)` substitutions inside static prefixes. |
 | `TF004` | `INFO` | Collection/search/log MCP tools missing `limit` / `maxResults` / `maxChars` / `cursor` schema bounds. |
 | `TF005` | `WARNING` | `SKILL.md` eager YAML frontmatter exceeding `180` tokens. |
-| `TF006` | `ERROR` | Zero-width / bidirectional override Unicode (`U+200B..U+200F`, `U+202A..U+202E`, `U+2066..U+2069`) or tool-poisoning prompt-injection / secret-exfiltration directives in schemas & skills. |
+| `TF006` | `ERROR` / `WARNING` | Invisible or bidirectional Unicode (zero-width and soft-hyphen characters, bidi controls, `U+2060..U+206F`, `U+FEFF` past the first character, Unicode Tags, variation selectors `U+E0100..U+E01EF`) or tool-poisoning prompt-injection / secret-exfiltration directives in schemas & skills. Joiners used the way Persian, Indic, Thai and emoji text use them are not flagged. In rule files and skill bodies a directive inside a code block, quote or warning sentence is a `WARNING`. |
 | `TF007` | `INFO` | stdio MCP server whose args point at a shared backend (`--cdp-endpoint`, `http://localhost`, `http://127.0.0.1`, `postgres://`, `mysql://`, `mongodb://`, `redis://`) or that starts via `npx` / `uvx` / `bunx` / `pnpm dlx`; plus one finding per config file with `>= 5` stdio servers. Every agent session spawns its own copy. |
+| `TF008` | `INFO` | MCP server with no saved tool snapshot: its schema cost is unknown, so the cold start is a lower bound. Fix with `tokflame snapshot` or `--probe-mcp`. |
 
 ## 5. Ultra-Compact Stdio MCP Server (`src/tokflame/mcp_server.py`)
 

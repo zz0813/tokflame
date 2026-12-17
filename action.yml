@@ -23,7 +23,7 @@ inputs:
     required: false
     default: "error"
   model:
-    description: "Model context & pricing profile (claude-4-sonnet, gpt-5-codex, gemini-2.5-pro)"
+    description: "Model context & pricing profile: any model name or alias, e.g. claude-4-sonnet, gpt-5-codex, gemini-2.5-pro"
     required: false
     default: "claude-4-sonnet"
   sarif-output:

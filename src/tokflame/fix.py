@@ -13,18 +13,31 @@ report lists the heaviest tools to disable or load lazily, with no automatic edi
 
 from __future__ import annotations
 
+import contextlib
 import difflib
+import os
+import posixpath
 import re
+import stat
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from tokflame.agents import IMPORT_CAPABLE_NAMES, rule_file_info
+from tokflame.agents import (
+    IMPORT_CAPABLE_NAMES,
+    loads_at_session_start,
+    rule_activation,
+    rule_file_info,
+)
 from tokflame.models import FlameNode
 from tokflame.rules.tf002_duplicate_rule_files import MIN_OVERLAP, word_shingles
 
 CANONICAL = "AGENTS.md"
 IMPORT_LINE = "@AGENTS.md"
 _HEADING_RE = re.compile(r"^\s{0,3}#{1,6}\s")
+_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_YAML_KEY_RE = re.compile(r"^[A-Za-z_][\w-]*[ \t]*:")
+_YAML_LINE_RE = re.compile(r"^(?:[A-Za-z_][\w-]*[ \t]*:.*|[ \t]+\S.*|-(?:[ \t].*)?)$")
 _MCP_TOP_TOOLS = 5
 
 
@@ -68,22 +81,104 @@ def _overlap(a: str, b: str) -> float:
     return len(sa & sb) / len(sa | sb)
 
 
-def _unique_lines(text: str, canonical: str) -> list[str]:
-    """Lines of `text` that `canonical` doesn't have, with the headings they sit under.
+def _import_line(path: str) -> str:
+    return "@" + posixpath.relpath(CANONICAL, posixpath.dirname(path) or ".")
 
-    Top-level (`# `) headings are dropped: the file's title goes away with the import.
-    """
-    known = {_normalize(line) for line in canonical.splitlines() if line.strip()}
+
+def _is_eager_rule_file(path: str, content: str) -> bool:
+    info = rule_file_info(path)
+    if info is None or not info[1]:
+        return False
+    activation = rule_activation(path)
+    return not activation or loads_at_session_start(activation, content)
+
+
+def _split_frontmatter(text: str) -> tuple[list[str], list[str]]:
+    """Split a leading `--- ... ---` YAML frontmatter block from the remaining lines."""
+    lines = text.splitlines()
+    if len(lines) < 2 or lines[0].rstrip(" \t") != "---":
+        return [], lines
+    for idx in range(1, len(lines)):
+        if lines[idx].rstrip(" \t") == "---":
+            non_empty = [ln for ln in lines[1:idx] if ln.strip()]
+            block = [ln for ln in non_empty if not ln.lstrip(" \t").startswith("#")]
+            # A Markdown horizontal rule at the top is not frontmatter: only treat the block as
+            # YAML when it is empty or comments only, or opens with a `key:` line and every line
+            # looks like YAML.
+            if (
+                not block
+                or (_YAML_KEY_RE.match(block[0]) and all(_YAML_LINE_RE.match(ln) for ln in block))
+            ):
+                return lines[: idx + 1], lines[idx + 1 :]
+            return [], lines
+    return [], lines
+
+
+def _match_fence_open(line: str) -> tuple[str, int] | None:
+    match = _FENCE_OPEN_RE.match(line)
+    if match is None:
+        return None
+    fence, info = match.group(1), match.group(2)
+    fence_char = fence[0]
+    if fence_char == "`" and "`" in info:
+        return None
+    return fence_char, len(fence)
+
+
+def _is_fence_close(line: str, fence_char: str, fence_len: int) -> bool:
+    stripped_left = line.lstrip(" ")
+    if len(line) - len(stripped_left) > 3:
+        return False
+    rest = stripped_left.rstrip(" \t")
+    return len(rest) >= fence_len and set(rest) == {fence_char}
+
+
+def _unique_body_lines(
+    body_lines: list[str],
+    known: set[str],
+    import_line: str,
+) -> list[str]:
     out: list[str] = []
     pending_heading: str | None = None
-    for raw in text.splitlines():
+    idx = 0
+    total = len(body_lines)
+    while idx < total:
+        raw = body_lines[idx]
         line = raw.rstrip()
+        fence = _match_fence_open(line)
+        if fence is not None:
+            fence_char, fence_len = fence
+            block = [line]
+            idx += 1
+            closed = False
+            while idx < total:
+                block_line = body_lines[idx].rstrip()
+                block.append(block_line)
+                idx += 1
+                if _is_fence_close(block_line, fence_char, fence_len):
+                    closed = True
+                    break
+            inner = block[1:-1] if closed else block[1:]
+            inner_non_blank = [ln for ln in inner if ln.strip()]
+            if inner_non_blank and all(_normalize(ln) in known for ln in inner_non_blank):
+                continue
+            if pending_heading is not None:
+                if out:
+                    out.append("")
+                if not pending_heading.lstrip().startswith("# "):
+                    out.append(pending_heading)
+                    out.append("")
+                pending_heading = None
+            out.extend(block)
+            continue
+
+        idx += 1
         if not line.strip():
             continue
         if _HEADING_RE.match(line):
             pending_heading = line
             continue
-        if _normalize(line) in known or line.strip() == IMPORT_LINE:
+        if _normalize(line) in known or line.strip() == import_line:
             continue
         if pending_heading is not None:
             if out:
@@ -96,8 +191,44 @@ def _unique_lines(text: str, canonical: str) -> list[str]:
     return out
 
 
+def _unique_lines(
+    text: str,
+    canonical: str,
+    *,
+    import_line: str = IMPORT_LINE,
+) -> list[str]:
+    """Lines of `text` that `canonical` doesn't have, with the headings they sit under.
+
+    Leading YAML frontmatter is preserved verbatim at the start; fenced code blocks are
+    handled as atomic units; top-level (`# `) headings are dropped.
+    """
+    frontmatter, body_lines = _split_frontmatter(text)
+    known = {_normalize(line) for line in canonical.splitlines() if line.strip()}
+    body = _unique_body_lines(body_lines, known, import_line)
+    if frontmatter and body:
+        return [*frontmatter, "", *body]
+    if frontmatter:
+        return list(frontmatter)
+    return body
+
+
 def _count_own(lines: list[str]) -> int:
-    return sum(1 for line in lines if line.strip() and not _HEADING_RE.match(line))
+    count = 0
+    fence: tuple[str, int] | None = None
+    for line in lines:
+        if fence is not None:
+            if _is_fence_close(line, fence[0], fence[1]):
+                fence = None
+            elif line.strip():
+                count += 1
+            continue
+        opened = _match_fence_open(line)
+        if opened is not None:
+            fence = opened
+            continue
+        if line.strip() and not _HEADING_RE.match(line):
+            count += 1
+    return count
 
 
 def _agents_reading_canonical() -> frozenset[str]:
@@ -109,7 +240,7 @@ def plan_agents_md_fixes(files: dict[str, str]) -> FixPlan:
     """Proposed edits for root rule files that repeat AGENTS.md."""
     plan = FixPlan()
     canonical = files.get(CANONICAL)
-    root_rules = sorted(p for p in files if (info := rule_file_info(p)) is not None and info[1])
+    root_rules = sorted(p for p, text in files.items() if _is_eager_rule_file(p, text))
     if canonical is None:
         dup_pairs = [
             (a, b)
@@ -125,6 +256,7 @@ def plan_agents_md_fixes(files: dict[str, str]) -> FixPlan:
             )
         return plan
 
+    known = {_normalize(line) for line in canonical.splitlines() if line.strip()}
     readers_of_canonical = _agents_reading_canonical()
     for path in root_rules:
         if path == CANONICAL:
@@ -136,27 +268,40 @@ def plan_agents_md_fixes(files: dict[str, str]) -> FixPlan:
         overlap = _overlap(content, canonical)
         if overlap < MIN_OVERLAP:
             continue
-        unique = _unique_lines(content, canonical)
+        import_line = _import_line(path)
+        frontmatter, body_lines = _split_frontmatter(content)
+        unique_body = _unique_body_lines(body_lines, known, import_line)
         name = path.rsplit("/", 1)[-1]
         if name in IMPORT_CAPABLE_NAMES:
-            if content.strip().startswith(IMPORT_LINE) and not unique:
+            body_text = "\n".join(body_lines).strip()
+            if body_text.startswith(import_line) and not unique_body:
                 continue
-            body = [IMPORT_LINE]
-            if unique:
-                body += ["", *unique]
+            body: list[str] = []
+            if frontmatter:
+                body.extend(frontmatter)
+                body.append("")
+            body.append(import_line)
+            if unique_body:
+                body.extend(["", *unique_body])
             after = "\n".join(body) + "\n"
+            if after == content:
+                continue
+            own = _count_own(unique_body)
             plan.edits.append(
                 FileEdit(
                     path,
                     content,
                     after,
                     f"shares {overlap:.0%} with AGENTS.md; import it"
-                    + (f" and keep the {own} lines AGENTS.md lacks" if (own := _count_own(unique)) else ""),
+                    + (f" and keep the {own} lines AGENTS.md lacks" if own else ""),
                 )
             )
         elif agents and set(agents) <= readers_of_canonical:
-            if unique:
-                after = "\n".join(unique) + "\n"
+            if unique_body:
+                kept = [*frontmatter, "", *unique_body] if frontmatter else unique_body
+                after = "\n".join(kept) + "\n"
+                if after == content:
+                    continue
                 reason = (
                     f"{', '.join(agents)} already read AGENTS.md; remove the lines repeated from it"
                 )
@@ -193,17 +338,88 @@ def mcp_notes(root: FlameNode, *, min_tokens: int) -> list[str]:
     return notes
 
 
+def _is_symlink_or_junction(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    is_junction = getattr(path, "is_junction", None)
+    if callable(is_junction) and bool(is_junction()):
+        return True
+    mount_tag: int = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0)
+    symlink_tag: int = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0)
+    if mount_tag or symlink_tag:
+        try:
+            reparse_tag: int = getattr(os.lstat(path), "st_reparse_tag", 0)
+        except OSError:
+            return False
+        return reparse_tag != 0 and reparse_tag in (mount_tag, symlink_tag)
+    return False
+
+
+def traverses_link(base: Path, edit_path: str) -> bool:
+    """True when `edit_path` (relative to `base`) is, or sits under, a symlink or junction."""
+    cur = base
+    for part in Path(edit_path).parts:
+        cur = cur / part
+        if _is_symlink_or_junction(cur):
+            return True
+    return False
+
+
+def _validate_target(base: Path, real_base: Path, edit_path: str) -> Path:
+    """The file an edit points at; refuses symlinks on the way and anything outside `base`."""
+    target = base / edit_path
+    if traverses_link(base, edit_path):
+        raise RuntimeError(f"{edit_path} is or traverses a symlink; refusing to modify")
+    resolved = target.resolve()
+    if not resolved.is_relative_to(real_base) or resolved == real_base:
+        raise RuntimeError(f"{edit_path} resolves outside {base}; refusing to modify")
+    return target
+
+
 def apply_edits(base: Path, edits: list[FileEdit]) -> list[str]:
     """Write the edits under `base`; returns the paths changed."""
-    changed: list[str] = []
+    real_base = base.resolve()
+    prepared: list[tuple[Path, FileEdit, bool, bool]] = []
     for edit in edits:
-        target = base / edit.path
-        if target.read_text(encoding="utf-8") != edit.before:
+        target = _validate_target(base, real_base, edit.path)
+        if not os.access(target, os.W_OK):
+            raise RuntimeError(f"{edit.path} is read-only; refusing to modify")
+        raw = target.read_bytes()
+        has_bom = raw.startswith(b"\xef\xbb\xbf")
+        has_crlf = raw.count(b"\r\n") * 2 > raw.count(b"\n")  # mostly CRLF: keep it that way
+        try:
+            decoded = raw.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise RuntimeError(f"{edit.path} is not valid UTF-8; refusing to overwrite") from exc
+        normalized = decoded.replace("\r\n", "\n").replace("\r", "\n")
+        if normalized != edit.before and decoded != edit.before:
             raise RuntimeError(f"{edit.path} changed since it was read; run `tokflame fix` again")
+        prepared.append((target, edit, has_bom, has_crlf))
+
+    changed: list[str] = []
+    for target, edit, has_bom, has_crlf in prepared:
         if edit.after is None:
             target.unlink()
         else:
-            target.write_text(edit.after, encoding="utf-8")
+            out_text = edit.after
+            if has_crlf:
+                out_text = out_text.replace("\n", "\r\n")
+            encoding = "utf-8-sig" if has_bom else "utf-8"
+            # Replace the file instead of writing through it: a hard link to AGENTS.md would
+            # otherwise be overwritten too, and an interrupted write can't leave a cut-off file.
+            # mkstemp opens the new file with O_EXCL, so a planted `.tokflame-tmp` link is never followed.
+            fd, tmp_name = tempfile.mkstemp(
+                dir=target.parent, prefix=f".{target.name}.", suffix=".tokflame-tmp"
+            )
+            tmp = Path(tmp_name)
+            try:
+                with os.fdopen(fd, "wb") as handle:
+                    handle.write(out_text.encode(encoding))
+                with contextlib.suppress(OSError):
+                    os.chmod(tmp, stat.S_IMODE(target.lstat().st_mode))
+                os.replace(tmp, target)
+            finally:
+                tmp.unlink(missing_ok=True)
         changed.append(edit.path)
     return changed
 

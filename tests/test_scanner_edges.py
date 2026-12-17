@@ -100,6 +100,28 @@ class AnalyzeTests(unittest.TestCase):
         report = _scan({".claude/agents/reviewer.md": "Reviews pull requests.\n\n" + "Long body text. " * 200})
         self.assertLess(report.agent_cold_start["claude-code"], 50)
 
+    def test_skill_frontmatter_handles_trailing_spaces_bom_and_no_body(self) -> None:
+        body = "Detailed skill instructions for deployment.\n" * 60
+        with_spaces = f"---   \nname: s\ndescription: Short.\n--- \t \n{body}"
+        report_spaces = _scan({".agents/skills/s/SKILL.md": with_spaces})
+        self.assertLess(report_spaces.cold_start_tokens, 40)
+        self.assertGreater(report_spaces.lazy_pool_tokens, 200)
+        self.assertEqual([d for d in report_spaces.diagnostics if d.rule_id == "TF005"], [])
+
+        with_bom = f"\ufeff---\nname: s\ndescription: Short.\n---\n{body}"
+        report_bom = _scan({".agents/skills/s/SKILL.md": with_bom})
+        self.assertLess(report_bom.cold_start_tokens, 40)
+        self.assertGreater(report_bom.lazy_pool_tokens, 200)
+
+        no_body = "---\nname: s\ndescription: Short.\n---"
+        report_no_body = _scan({".agents/skills/s/SKILL.md": no_body})
+        skill_node = next(
+            n for s in report_no_body.root.children for n in s.children if n.path == ".agents/skills/s/SKILL.md"
+        )
+        self.assertTrue(skill_node.meta.get("has_frontmatter"))
+        self.assertEqual(report_no_body.lazy_pool_tokens, 0)
+        self.assertGreater(report_no_body.cold_start_tokens, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

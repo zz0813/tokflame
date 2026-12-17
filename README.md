@@ -60,7 +60,7 @@ In 2026, developers wire 5–10 MCP servers, `AGENTS.md`, `CLAUDE.md`, `.cursorr
 # Scan the current repo and open a standalone zero-CDN interactive flamegraph
 tokflame scan . --html context-flame.html --svg context-flame.svg
 
-# Switch target model window & pricing profile (claude-4-sonnet | gpt-5-codex | gemini-2.5-pro)
+# Switch target model window & pricing profile (any model name or alias, e.g. claude | gpt-5-codex | gemini-2.5-pro)
 tokflame scan . --model gpt-5-codex
 ```
 
@@ -226,7 +226,7 @@ Diagnostics (27 findings)
 | **`TF003`** | `WARNING` | **Cache-Busting Dynamic Prefix:** Live timestamps (`2026-...T...`), `{{NOW}}` macros, or `$(date)` / `$(git rev-parse)` inside static rules/schemas. |
 | **`TF004`** | `INFO` | **Unbounded Tool Output Contract:** Search/list/log MCP tools missing `limit`, `maxResults`, `maxChars`, or `cursor` bounds. |
 | **`TF005`** | `WARNING` | **Skill Frontmatter Bloat:** `SKILL.md` YAML `description` exceeds `180` tokens (defeating progressive disclosure). |
-| **`TF006`** | `ERROR` / `WARNING` | **Tool-Poisoning & Hidden Unicode:** Bidi controls, or zero-width characters between ASCII text (`U+200B..U+2060`), or covert prompt-injection / secret-read directives. Emoji joiners and the ZWNJ used in Persian and Indic scripts are not flagged. In rule files and skill bodies, a directive inside a code block, quote, or warning sentence is a `WARNING` (it usually documents an attack); in MCP tool schemas it is always an `ERROR`. |
+| **`TF006`** | `ERROR` / `WARNING` | **Tool-Poisoning & Hidden Unicode:** Bidi controls, invisible characters (zero-width characters, soft hyphens, Unicode Tags, variation-selector runs) outside the scripts and emoji that use them, or covert prompt-injection / secret-read directives. Emoji joiners and the ZWNJ used in Persian and Indic scripts are not flagged. In rule files and skill bodies, a directive inside a code block, quote, or warning sentence is a `WARNING` (it usually documents an attack); in MCP tool schemas it is always an `ERROR`. |
 | **`TF007`** | `INFO` | **Per-Session MCP Process Duplication:** stdio MCP servers that point at a shared backend (`--cdp-endpoint`, `localhost` URLs, DB URLs) or start via `npx`/`uvx`/`bunx`/`pnpm dlx`, and configs with `>=5` stdio servers; every agent session spawns its own copy. |
 | **`TF008`** | `INFO` | **MCP Server Not Measured:** A configured server has no tool snapshot, so its schema cost is unknown and the cold start is a lower bound. Fix with `tokflame snapshot` or `--probe-mcp`. |
 
@@ -271,7 +271,7 @@ Without extra packages it **estimates** tokens: it splits text the way OpenAI's 
 
 - [x] **v0.1 (released on PyPI):** Workspace cold-start profiler, `TF001`–`TF006` diagnostics, LCP prefix-cache simulator, zero-CDN HTML & SVG flamegraphs, SARIF 2.1.0, GitHub Action, stdio MCP server.
 - [x] **Done since v0.1 (not released yet):** `TF007` per-session MCP duplication rule and `tokflame mcp-ps`; `TF008` unmeasured MCP servers, `tokflame snapshot` and `probe`; per-agent cold-start counting for Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Copilot, Windsurf and Cline; `.tokflame.toml` ignores; `tokflame trace --latest` / `--list` session totals from `~/.claude/projects/` and `~/.codex/sessions/`; request-by-request cache-rebuild list for real Claude Code sessions.
-- [x] **Done:** First PyPI release (v0.1.0) with tags and a container image; cache-rebuild list for Codex sessions (their logs report cached reads but no cache writes); Cursor session store.
+- [x] **Done:** First PyPI release (v0.1.0) with tags and a container image; Cursor session store.
 - [x] **Done since v0.1 (not released yet):** `tokflame fix --dry-run` / `--write`: `AGENTS.md` canonicalization for duplicated `CLAUDE.md`, `GEMINI.md`, `.cursorrules` and Copilot instructions.
 - [ ] **Later:** lazy MCP router wrapper generator (`tokflame fix` lists the heaviest tools for now).
 - [ ] **Later:** VS Code / Cursor status-bar extension showing live workspace cold-start token badge.

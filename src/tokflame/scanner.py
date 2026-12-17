@@ -54,7 +54,7 @@ _MAX_FILE_BYTES = 2_000_000
 _MAX_IMPORT_DEPTH = 5
 
 _HEADING_RE = re.compile(r"^(#{1,3})\s+(.+?)\s*$", re.M)
-_FRONTMATTER_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n?(.*)\Z", re.S)
+_FRONTMATTER_RE = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)(.*)\Z", re.S)
 
 
 @dataclass(slots=True)

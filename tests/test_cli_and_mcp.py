@@ -13,8 +13,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from tokflame.cli import main
+from tokflame.cli import _build_parser, main
 from tokflame.mcp_server import MCP_TOOLS, serve_stdio
+from tokflame.probe import ProbeResult
 from tokflame.procs import ProcessInfo
 from tokflame.scanner import analyze_workspace_files
 from tokflame.tokenizer import count_tokens, get_model_profile
@@ -387,6 +388,79 @@ class CliAndMcpTests(unittest.TestCase):
     def test_badge_missing_path_exits_2(self) -> None:
         with redirect_stderr(io.StringIO()):
             self.assertEqual(main(["badge", "does-not-exist-xyz"]), 2)
+
+    def test_cli_model_accepts_aliases_and_rejects_unknown(self) -> None:
+        parser = _build_parser()
+        self.assertEqual(parser.parse_args(["scan", "--model", "claude"]).model, "claude-4-sonnet")
+        self.assertEqual(parser.parse_args(["scan", "--model", "GPT-5"]).model, "gpt-5-codex")
+        self.assertEqual(
+            parser.parse_args(["--model", "gemini", "scan", "--demo"]).model,
+            "gemini-2.5-pro",
+        )
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = main(["scan", "--demo", "--model", "claude", "--format", "json"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out.getvalue())["model"]["name"], "claude-4-sonnet")
+
+        out_gpt = io.StringIO()
+        with redirect_stdout(out_gpt):
+            rc_gpt = main(["scan", "--demo", "--model", "GPT-5", "--format", "json"])
+        self.assertEqual(rc_gpt, 0)
+        self.assertEqual(json.loads(out_gpt.getvalue())["model"]["name"], "gpt-5-codex")
+
+        err = io.StringIO()
+        with redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+            main(["scan", "--model", "nonsense"])
+        self.assertEqual(cm.exception.code, 2)
+        self.assertIn("aliases:", err.getvalue())
+
+        help_text = parser.format_help()
+        self.assertIn("claude-4-sonnet", help_text)
+        self.assertIn("gpt-5-codex", help_text)
+
+    def test_snapshot_out_dir_outside_workspace_does_not_crash(self) -> None:
+        fake_result = ProbeResult(
+            name="srv",
+            command=["fake-mcp"],
+            ok=True,
+            tool_count=1,
+            schema_tokens=42,
+            raw_tools=[{"name": "ping", "description": "Ping."}],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "ws"
+            root.mkdir()
+            (root / ".mcp.json").write_text(
+                json.dumps({"mcpServers": {"srv": {"command": "fake-mcp"}}}),
+                encoding="utf-8",
+            )
+            ext_abs = Path(tmp) / "outside_abs"
+            out_abs, err_abs = io.StringIO(), io.StringIO()
+            with (
+                patch("tokflame.cli.probe_server", return_value=fake_result),
+                redirect_stdout(out_abs),
+                redirect_stderr(err_abs),
+            ):
+                rc_abs = main(["snapshot", str(root), "--out-dir", str(ext_abs)])
+            self.assertEqual(rc_abs, 0)
+            written_abs = ext_abs / "srv.tools.json"
+            self.assertTrue(written_abs.is_file())
+            self.assertEqual(json.loads(written_abs.read_text(encoding="utf-8"))["server"], "srv")
+            self.assertIn(str(written_abs), out_abs.getvalue())
+
+            out_rel, err_rel = io.StringIO(), io.StringIO()
+            with (
+                patch("tokflame.cli.probe_server", return_value=fake_result),
+                redirect_stdout(out_rel),
+                redirect_stderr(err_rel),
+            ):
+                rc_rel = main(["snapshot", str(root), "--out-dir", "../outside_rel"])
+            self.assertEqual(rc_rel, 0)
+            written_rel = Path(tmp) / "outside_rel" / "srv.tools.json"
+            self.assertTrue(written_rel.is_file())
+            self.assertIn("wrote ", out_rel.getvalue())
 
 
 if __name__ == "__main__":

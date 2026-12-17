@@ -1,5 +1,7 @@
 """tokflame: Context-window & prompt-cache flamegraph profiler for AI coding agents."""
 
+from __future__ import annotations
+
 from tokflame.models import (
     CacheBustEvent,
     Diagnostic,

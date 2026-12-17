@@ -232,7 +232,7 @@ def count_tokens(
 
     enc = None if prefer_heuristic else _load_optional_tiktoken()
     if enc is not None:
-        raw_count = len(enc.encode(text))
+        raw_count = len(enc.encode(text, disallowed_special=()))
         if model is not None and model.name.startswith("claude"):
             return max(1, round(raw_count * 1.04))
         return max(1, raw_count)

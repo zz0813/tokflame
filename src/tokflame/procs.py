@@ -58,6 +58,7 @@ _RUNNER_VALUE_FLAGS: frozenset[str] = frozenset(
 _PYTHON_VALUE_FLAGS: frozenset[str] = frozenset({"-W", "-X"})
 
 _CIM_QUERY = (
+    "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); "
     "Get-CimInstance Win32_Process | "
     "Select-Object ProcessId,ParentProcessId,Name,CommandLine,WorkingSetSize | "
     "ConvertTo-Json -Compress"

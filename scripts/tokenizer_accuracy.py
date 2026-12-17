@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import hashlib
 import json
 import sys
@@ -138,7 +139,9 @@ def build_corpus(repo_root: Path = REPO_ROOT) -> list[Sample]:
             rel = path.relative_to(repo_root).as_posix()
             samples.append(Sample("markdown-docs", rel, path.read_text(encoding="utf-8"), held_out=True))
 
-    for path in sorted((repo_root / "src" / "tokflame").glob("*.py")):
+    for path in sorted((repo_root / "src" / "tokflame").rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
         rel = path.relative_to(repo_root).as_posix()
         samples.append(Sample("python-code", rel, path.read_text(encoding="utf-8")))
     for path in sorted((repo_root / "tests").glob("*.py")):
@@ -343,6 +346,10 @@ def _load_encoding() -> Callable[[str], list[int]] | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            with contextlib.suppress(Exception):
+                stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--format", choices=("text", "markdown"), default="text")
     parser.add_argument("--max-total-error", type=float, default=None, help="fail above this |%%| overall")

@@ -6,6 +6,7 @@ import json
 import unittest
 
 from tokflame.procs import (
+    _CIM_QUERY,
     McpUsageReport,
     ProcessInfo,
     ServerUsage,
@@ -76,6 +77,32 @@ class TestParseCimJson(unittest.TestCase):
             parse_cim_json("{not valid json")
         with self.assertRaises(RuntimeError):
             parse_cim_json('"unexpected string"')
+
+    def test_cim_query_forces_utf8_output_encoding(self) -> None:
+        self.assertTrue(
+            _CIM_QUERY.startswith(
+                "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); "
+            )
+        )
+
+    def test_parse_cim_json_handles_non_ascii_utf8_cmdlines(self) -> None:
+        cmdline = r'node.exe "C:\Users\許功蓋\テスト\🔥app.js" --flag'
+        payload = json.dumps(
+            [
+                {
+                    "ProcessId": 321,
+                    "ParentProcessId": 100,
+                    "Name": "node.exe",
+                    "CommandLine": cmdline,
+                    "WorkingSetSize": 4096,
+                }
+            ],
+            ensure_ascii=False,
+        )
+        procs = parse_cim_json(payload)
+        self.assertEqual(len(procs), 1)
+        self.assertEqual(procs[0].pid, 321)
+        self.assertEqual(procs[0].cmdline, cmdline)
 
 
 class TestParsePsOutput(unittest.TestCase):
