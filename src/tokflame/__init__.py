@@ -15,7 +15,7 @@ from tokflame.models import (
     TurnCacheMetrics,
 )
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 __all__ = [
     "CacheBustEvent",

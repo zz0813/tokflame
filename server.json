@@ -3,7 +3,7 @@
   "name": "io.github.zz0813/tokflame",
   "title": "tokflame",
   "description": "Measure AI coding agent cold-start context cost: MCP schemas, rule files, skills, with diagnostics.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "repository": {
     "url": "https://github.com/zz0813/tokflame",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "pypi",
       "identifier": "tokflame",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "transport": {
         "type": "stdio"
       },
