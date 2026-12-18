@@ -35,7 +35,7 @@ jobs:
       # Exits 3 (and skips publishing) when no server could be measured
       - name: Probe servers (initialize + tools/list only)
         run: python scripts/leaderboard/run.py measure --timeout 180
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: leaderboard
           path: docs/leaderboard.json
